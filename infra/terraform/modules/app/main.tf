@@ -27,6 +27,9 @@ locals {
     DJANGO_SETTINGS_MODULE = "config.settings.production"
     DEBUG                  = "false"
     ALLOWED_HOSTS          = "*"
+    # Admin enabled in all envs (static served by WhiteNoise from the image;
+    # sessions live in Postgres). Set "false" to run a stateless API only.
+    ADMIN_ENABLED = "true"
     DB_HOST                = var.db_endpoint
     DB_NAME                = var.db_name
     DB_USER                = local.db_creds.username

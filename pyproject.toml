@@ -19,6 +19,7 @@ dependencies = [
     "gunicorn>=22.0",           # prod process manager
     "mangum>=0.18",             # ASGI -> AWS Lambda adapter (API handler)
     "django-cors-headers>=4.4", # CORS for browser frontends
+    "whitenoise>=6.7",          # serve static files (admin) under ASGI/Lambda
     "drf-spectacular>=0.27",    # OpenAPI schema + Swagger UI
     # OpenTelemetry (traces + metrics + logs; no-op unless OTEL_ENABLE=true).
     # In main deps (not a group) so the prod Lambda image can emit telemetry.

@@ -103,5 +103,9 @@ after `terragrunt apply` and before shifting traffic.
 
 ## Notes
 
+- The **Django admin works on Lambda** (enabled in all envs): static files are
+  baked into the image and served by WhiteNoise; sessions live in Postgres.
+  Set `ADMIN_ENABLED=false` on the function to run a stateless API only
+  (also drops the session/CSRF middleware).
 - Reaching an **external** Keycloak requires egress; the single NAT gateway
   provides it. If Keycloak runs in-VPC, you can drop the NAT to cut fixed cost.

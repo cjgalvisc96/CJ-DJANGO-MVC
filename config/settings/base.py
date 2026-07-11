@@ -23,12 +23,14 @@ SECRET_KEY = env("DJANGO_SECRET_KEY", default="insecure-dev-key-change-me")
 DEBUG = env.bool("DEBUG", default=False)
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 
+# The Django admin is optional: the API is a stateless bearer-token service, so
+# sessions/CSRF/messages exist only for the admin. Setting ADMIN_ENABLED=false
+# (e.g. on Lambda) drops the admin and all of its supporting apps + middleware.
+ADMIN_ENABLED = env.bool("ADMIN_ENABLED", default=True)
+
 INSTALLED_APPS = [
-    "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
-    "django.contrib.sessions",
-    "django.contrib.messages",
     "django.contrib.staticfiles",
     # Third-party
     "rest_framework",
@@ -45,14 +47,29 @@ MIDDLEWARE = [
     "apps.common.middleware.ContentSizeLimitMiddleware",
     "apps.common.middleware.RateLimitMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    # Serves collected static files (admin) under ASGI/uvicorn/Lambda.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",  # must run before CommonMiddleware
-    "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
-    "django.middleware.csrf.CsrfViewMiddleware",
-    "django.contrib.auth.middleware.AuthenticationMiddleware",
-    "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+
+if ADMIN_ENABLED:
+    INSTALLED_APPS = [
+        "django.contrib.admin",
+        *INSTALLED_APPS[:2],
+        "django.contrib.sessions",
+        "django.contrib.messages",
+        *INSTALLED_APPS[2:],
+    ]
+    # Admin-only middleware, inserted after CommonMiddleware in request order.
+    _common = MIDDLEWARE.index("django.middleware.common.CommonMiddleware")
+    MIDDLEWARE[_common + 1 : _common + 1] = [
+        "django.middleware.csrf.CsrfViewMiddleware",
+        "django.contrib.auth.middleware.AuthenticationMiddleware",
+        "django.contrib.messages.middleware.MessageMiddleware",
+    ]
+    MIDDLEWARE.insert(_common, "django.contrib.sessions.middleware.SessionMiddleware")
 
 ROOT_URLCONF = "config.urls"
 
@@ -64,8 +81,15 @@ TEMPLATES = [
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
-                "django.contrib.auth.context_processors.auth",
-                "django.contrib.messages.context_processors.messages",
+                # auth/messages processors need the admin-only middleware.
+                *(
+                    [
+                        "django.contrib.auth.context_processors.auth",
+                        "django.contrib.messages.context_processors.messages",
+                    ]
+                    if ADMIN_ENABLED
+                    else []
+                ),
             ],
         },
     },
@@ -182,6 +206,13 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# WhiteNoise serves the collected files (hashed + compressed) in prod images;
+# local/test override to finder-based serving so no collectstatic is needed.
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+}
 
 # --------------------------------------------------------------------------- #
 # Logging (structured JSON)

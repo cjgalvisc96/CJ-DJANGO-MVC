@@ -40,6 +40,15 @@ RATE_LIMIT["ENABLE"] = False
 # Speed up password hashing in tests.
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
+# Finder-based static serving — no collectstatic/manifest required in tests.
+# Autorefresh also skips the startup STATIC_ROOT scan (dir doesn't exist here).
+WHITENOISE_USE_FINDERS = True
+WHITENOISE_AUTOREFRESH = True
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+
 # Use the local-memory cache in tests so no Redis server is required for the
 # framework cache; the async RedisCache wrapper is unit-tested against fakes.
 CACHES = {
