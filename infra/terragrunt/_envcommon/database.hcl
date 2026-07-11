@@ -26,6 +26,8 @@ inputs = {
   private_subnet_ids = dependency.network.outputs.private_subnet_ids
   security_group_id  = dependency.network.outputs.database_security_group_id
   kms_key_arn        = dependency.kms.outputs.key_arn
-  min_capacity       = 0.5
-  max_capacity       = 2
+  # Scale-to-zero by default (dev/local): idle clusters pause to 0 ACU.
+  # prod overrides min_capacity to keep a warm floor (no resume latency).
+  min_capacity = 0
+  max_capacity = 2
 }

@@ -8,6 +8,8 @@ include "envcommon" {
 }
 
 inputs = {
+  # Warm floor in production — no auto-pause resume latency on first request.
+  min_capacity        = 0.5
   max_capacity        = 8
   deletion_protection = true
 }

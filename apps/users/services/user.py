@@ -4,6 +4,7 @@ from typing import Any
 
 from asgiref.sync import sync_to_async
 
+from apps.common.cache import invalidate_safely
 from apps.common.services import model_update
 from apps.users.models import User
 
@@ -31,7 +32,9 @@ async def user_create(
 
 async def user_update(*, user: User, data: dict[str, Any]) -> User:
     non_side_effect_fields = ["email", "username", "roles", "is_active"]
-    return await model_update(instance=user, fields=non_side_effect_fields, data=data)
+    user = await model_update(instance=user, fields=non_side_effect_fields, data=data)
+    await invalidate_safely("users", str(user.pk))
+    return user
 
 
 async def user_sync_from_claims(
@@ -73,4 +76,5 @@ async def user_sync_from_claims(
             changed.append(field)
     if changed:
         await user.asave(update_fields=[*changed, "updated_at"])
+        await invalidate_safely("users", str(user.pk))
     return user

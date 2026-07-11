@@ -85,6 +85,23 @@ tasks:
     cmds:
       - docker build --target lambda -t cj-django:lambda .
 
+  image:push:
+    desc: 'Build + push the Lambda image to ECR tagged with the git SHA. Usage: task image:push ENV=dev'
+    vars:
+      ENV: '{{.ENV | default "dev"}}'
+    cmds:
+      - |
+        set -euo pipefail
+        TAG="$(git rev-parse --short HEAD)"
+        REPO="$(cd infra/terragrunt/live/{{.ENV}}/ecr && terragrunt output -raw repository_url)"
+        REGISTRY="${REPO%%/*}"
+        aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+        docker build --target lambda -t "$REPO:$TAG" .
+        docker push "$REPO:$TAG"
+        echo
+        echo "Pushed $REPO:$TAG"
+        echo "Deploy it with:  IMAGE_TAG=$TAG task terragrunt:apply ENV={{.ENV}}"
+
   migrate:cloud:
     desc: 'Run the one-off migration Lambda in AWS. Usage: task migrate:cloud ENV=dev'
     vars:

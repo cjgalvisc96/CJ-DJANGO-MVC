@@ -33,6 +33,8 @@ INSTALLED_APPS = [
     # Third-party
     "rest_framework",
     "adrf",
+    "corsheaders",
+    "drf_spectacular",
     # Local
     "apps.common",
     "apps.users",
@@ -43,6 +45,7 @@ MIDDLEWARE = [
     "apps.common.middleware.ContentSizeLimitMiddleware",
     "apps.common.middleware.RateLimitMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "corsheaders.middleware.CorsMiddleware",  # must run before CommonMiddleware
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -127,7 +130,13 @@ KEYCLOAK = {
 }
 
 # --------------------------------------------------------------------------- #
-# DRF
+# CORS (browser frontends)
+# --------------------------------------------------------------------------- #
+CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])
+CORS_ALLOW_CREDENTIALS = env.bool("CORS_ALLOW_CREDENTIALS", default=False)
+
+# --------------------------------------------------------------------------- #
+# DRF + OpenAPI
 # --------------------------------------------------------------------------- #
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
@@ -139,6 +148,21 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "apps.common.exceptions.custom_exception_handler",
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "UNAUTHENTICATED_USER": None,
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "CJ Django MVC API",
+    "DESCRIPTION": "Async Django modular-monolith — Keycloak RBAC, Redis cache.",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    # Bearer tokens come from Keycloak (OIDC).
+    "SECURITY": [{"bearerAuth": []}],
+    "COMPONENTS": {
+        "securitySchemes": {
+            "bearerAuth": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+        }
+    },
 }
 
 # --------------------------------------------------------------------------- #

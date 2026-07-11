@@ -58,7 +58,9 @@ dependency "kms" {
 }
 
 inputs = {
-  image_uri                = "${dependency.ecr.outputs.repository_url}:latest"
+  # ECR tags are IMMUTABLE — deploy a specific tag (the git SHA) by exporting
+  # IMAGE_TAG, e.g.: IMAGE_TAG=$(git rev-parse --short HEAD) task terragrunt:apply
+  image_uri                = "${dependency.ecr.outputs.repository_url}:${get_env("IMAGE_TAG", "latest")}"
   kms_key_arn              = dependency.kms.outputs.key_arn
   private_subnet_ids       = dependency.network.outputs.private_subnet_ids
   lambda_security_group_id = dependency.network.outputs.lambda_security_group_id

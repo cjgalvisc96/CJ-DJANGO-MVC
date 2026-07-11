@@ -45,3 +45,8 @@ PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 CACHES = {
     "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
 }
+
+# Disable the app-level Redis cache: get_cache() becomes a no-op wrapper (reads
+# miss, writes/invalidations skip), so cached endpoints behave as pass-through
+# without a Redis server. Caching behavior itself is unit-tested with fakes.
+CACHE_ENABLE = False

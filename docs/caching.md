@@ -44,3 +44,17 @@ When `CACHE_ENABLE=false`, all operations are no-ops (get returns `None`) — ha
 for tests or degraded-mode operation.
 
 The JWKS used for token verification is cached under the `auth` namespace.
+
+## Where it's used
+
+- **`GET /api/v1/users/<id>/`** — read-through cached as `users:<id>` (TTL 300s);
+  `user_update` / `user_sync_from_claims` invalidate the entry on writes.
+- **JWKS** (`auth:jwks`) — Keycloak signing keys, TTL `KEYCLOAK_JWKS_TTL`.
+
+## Failure semantics (fail open)
+
+A Redis outage never takes a request down:
+
+- `cached()` serves uncached (calls `produce` directly) if get/set fails.
+- `invalidate_safely()` logs and continues — the entry goes stale until TTL.
+- JWKS lookups fall back to fetching directly from Keycloak.

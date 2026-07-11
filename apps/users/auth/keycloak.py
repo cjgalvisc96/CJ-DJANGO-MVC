@@ -13,6 +13,7 @@ import jwt
 from asgiref.sync import async_to_sync
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 from django.conf import settings
+from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from jwt import PyJWTError
 from jwt.algorithms import RSAAlgorithm
 from rest_framework import exceptions
@@ -139,3 +140,13 @@ class KeycloakAuthentication(BaseAuthentication):
             username=payload.get("preferred_username", ""),
             roles=frozenset(roles),
         )
+
+
+class KeycloakAuthenticationScheme(OpenApiAuthenticationExtension):
+    """Documents KeycloakAuthentication as an HTTP bearer scheme in the OpenAPI schema."""
+
+    target_class = "apps.users.auth.keycloak.KeycloakAuthentication"
+    name = "bearerAuth"
+
+    def get_security_definition(self, auto_schema: object) -> dict[str, str]:
+        return {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}

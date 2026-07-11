@@ -6,7 +6,7 @@ Deploys the async Django app to AWS with **no always-on compute**:
 |--------------|-----------------------------------------------------|--------------------|
 | Compute      | **Lambda** (container image, ASGI via **Mangum**) + **API Gateway HTTP API** | per-request |
 | Migrations   | **Lambda** (same image, `migrate` handler) — one-off | per-invoke        |
-| Database     | **Aurora Serverless v2** PostgreSQL (floor 0.5 ACU) | per-ACU-second     |
+| Database     | **Aurora Serverless v2** PostgreSQL (scale-to-zero in dev; 0.5 ACU floor in prod) | per-ACU-second     |
 | Cache        | **ElastiCache Serverless** (Valkey/Redis)           | per-use            |
 | Registry     | **ECR** (immutable tags, lifecycle-capped)          | storage            |
 | Secrets      | **Secrets Manager** (app config + RDS-managed creds)| per-secret         |
@@ -63,8 +63,12 @@ two handlers, selected per function via the image command:
 - `config.awslambda.migrate` — a one-off `manage.py migrate`.
 
 ```bash
-task image:build                       # docker build --target lambda
-# then tag + push to the ECR repo (repository_url output) and deploy
+task image:build              # local build (docker build --target lambda)
+task image:push  ENV=dev      # ECR login + build + push, tagged with the git SHA
+
+# ECR tags are immutable — deploy the pushed SHA:
+IMAGE_TAG=<sha> task terragrunt:apply ENV=dev
+task migrate:cloud ENV=dev
 ```
 
 ## Usage (via the Taskfile — `ENV` selects the environment)

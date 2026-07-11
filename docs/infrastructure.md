@@ -8,7 +8,7 @@ Terraform modules + Terragrunt live config under `infra/`, deploying the app wit
 | Concern   | Service                                          | Cost model    |
 |-----------|--------------------------------------------------|---------------|
 | Compute   | Lambda (container, ASGI) + API Gateway HTTP API  | per-request   |
-| Database  | Aurora Serverless v2 PostgreSQL (floor 0.5 ACU)  | per-ACU-second|
+| Database  | Aurora Serverless v2 PostgreSQL (scale-to-zero in dev)  | per-ACU-second|
 | Cache     | ElastiCache Serverless (Valkey/Redis)            | per-use       |
 | Registry  | ECR (immutable tags, lifecycle-capped)           | storage       |
 | Secrets   | Secrets Manager (app config + RDS-managed creds) | per-secret    |

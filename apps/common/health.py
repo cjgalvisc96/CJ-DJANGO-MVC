@@ -5,7 +5,8 @@ from typing import ClassVar
 from adrf.views import APIView
 from asgiref.sync import sync_to_async
 from django.db import connection
-from rest_framework import status
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers, status
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -16,6 +17,22 @@ class HealthApi(APIView):
     authentication_classes: ClassVar[list] = []
     permission_classes: ClassVar[list] = []
 
+    @extend_schema(
+        operation_id="health",
+        responses=inline_serializer(
+            name="Health",
+            fields={
+                "status": serializers.CharField(),
+                "checks": inline_serializer(
+                    name="HealthChecks",
+                    fields={
+                        "database": serializers.BooleanField(),
+                        "cache": serializers.BooleanField(),
+                    },
+                ),
+            },
+        ),
+    )
     async def get(self, request: Request) -> Response:
         checks = {
             "database": await self._check_db(),

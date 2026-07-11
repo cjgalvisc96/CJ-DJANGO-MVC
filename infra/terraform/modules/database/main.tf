@@ -27,15 +27,27 @@ variable "master_username" {
   default = "cj_django"
 }
 
+variable "engine_version" {
+  type        = string
+  description = "Aurora PostgreSQL version. Scale-to-zero needs 15.7+/16.3+."
+  default     = "16.6"
+}
+
 variable "min_capacity" {
   type        = number
-  description = "Aurora Serverless v2 minimum ACU (0.5 = lowest cost floor)."
-  default     = 0.5
+  description = "Aurora Serverless v2 minimum ACU. 0 enables scale-to-zero (auto-pause when idle)."
+  default     = 0
 }
 
 variable "max_capacity" {
   type    = number
   default = 4
+}
+
+variable "seconds_until_auto_pause" {
+  type        = number
+  description = "Idle seconds before pausing to 0 ACU (only used when min_capacity = 0)."
+  default     = 300
 }
 
 variable "deletion_protection" {
@@ -58,14 +70,15 @@ resource "aws_db_subnet_group" "this" {
   subnet_ids = var.private_subnet_ids
 }
 
-# Aurora Serverless v2 (PostgreSQL): scales ACUs with load and floors at 0.5 ACU,
-# so idle cost is a fraction of a fixed instance. Credentials are AWS-managed in
-# Secrets Manager (no plaintext password in state).
+# Aurora Serverless v2 (PostgreSQL): scales ACUs with load. With min_capacity = 0
+# the cluster auto-pauses when idle (true scale-to-zero; resume adds ~15s to the
+# first request). Credentials are AWS-managed in Secrets Manager (no plaintext
+# password in state).
 resource "aws_rds_cluster" "this" {
   cluster_identifier          = "${var.name_prefix}-aurora"
   engine                      = "aurora-postgresql"
   engine_mode                 = "provisioned"
-  engine_version              = "15.4"
+  engine_version              = var.engine_version
   database_name               = var.database_name
   master_username             = var.master_username
   manage_master_user_password = true
@@ -78,8 +91,9 @@ resource "aws_rds_cluster" "this" {
   skip_final_snapshot         = true
 
   serverlessv2_scaling_configuration {
-    min_capacity = var.min_capacity
-    max_capacity = var.max_capacity
+    min_capacity             = var.min_capacity
+    max_capacity             = var.max_capacity
+    seconds_until_auto_pause = var.min_capacity == 0 ? var.seconds_until_auto_pause : null
   }
 }
 

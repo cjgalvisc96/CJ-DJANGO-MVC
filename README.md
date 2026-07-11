@@ -53,6 +53,9 @@ curl -H "Authorization: Bearer $ADMIN"  localhost:8001/api/v1/users/        # 20
 Local development also supports a **dev bypass** (enabled in `local`/`test`
 settings): send `X-Dev-Sub` / `X-Dev-Roles` headers instead of a JWT.
 
+Interactive API docs (OpenAPI/Swagger): **http://localhost:8001/api/docs/**
+(schema at `/api/schema/`).
+
 ## Quality gates
 
 ```bash
