@@ -4,7 +4,7 @@ from .base import *  # noqa: F403
 from .base import DATABASES, KEYCLOAK, RATE_LIMIT
 
 DEBUG = False
-SECRET_KEY = "test-secret-key"
+SECRET_KEY = "test-secret-key"  # nosec B105 - static key for the test settings only
 
 # Tests run on the host (CI service containers / local docker-compose port maps),
 # where Postgres is on localhost — regardless of the compose-oriented .env host.

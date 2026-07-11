@@ -47,6 +47,7 @@ tasks:
       - task: check:linter
       - task: check:types
       - task: check:architecture
+      - task: bandit
 
   # --- tests ------------------------------------------------------------- #
   test:
@@ -187,10 +188,19 @@ tasks:
       - uv run --group docs mkdocs build --strict
 
   # --- security ---------------------------------------------------------- #
+  # Division of labour:
+  #   trivy            -> app: dependency CVEs + secrets + app Dockerfile misconfig
+  #   terragrunt:trivy -> infra IaC misconfig (owns infra/, skipped here)
+  #   bandit           -> Python source SAST (Trivy does not analyze code)
   trivy:
-    desc: Scan the repo for vulnerabilities, misconfig, and secrets (Trivy)
+    desc: Scan the app for dependency CVEs, secrets, and Dockerfile misconfig (Trivy)
     cmds:
-      - trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --ignore-unfixed .
+      - trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --ignore-unfixed --skip-dirs infra .
+
+  bandit:
+    desc: Python source security analysis (SAST)
+    cmds:
+      - uv run bandit -c pyproject.toml -q -r apps config
 
   # --- housekeeping ------------------------------------------------------ #
   remove:cache:

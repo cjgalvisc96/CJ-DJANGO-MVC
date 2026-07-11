@@ -6,12 +6,15 @@ verification + user-sync pipeline via ``async_to_sync``. All real work
 (JWKS fetch, cache, ORM) stays async.
 """
 
-from typing import Any
+import json
+from typing import Any, cast
 
+import jwt
 from asgiref.sync import async_to_sync
+from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 from django.conf import settings
-from jose import jwt
-from jose.exceptions import JWTError
+from jwt import PyJWTError
+from jwt.algorithms import RSAAlgorithm
 from rest_framework import exceptions
 from rest_framework.authentication import BaseAuthentication, get_authorization_header
 from rest_framework.request import Request
@@ -77,19 +80,20 @@ class KeycloakAuthentication(BaseAuthentication):
         issuer = f"{kc['SERVER_URL']}/realms/{kc['REALM']}"
         try:
             kid = jwt.get_unverified_header(token).get("kid")
-        except JWTError as exc:
+        except PyJWTError as exc:
             raise exceptions.AuthenticationFailed("Malformed token.") from exc
 
-        key = await self._find_key(kid)
+        jwk = await self._find_key(kid)
+        public_key = cast(RSAPublicKey, RSAAlgorithm.from_jwk(json.dumps(jwk)))
         try:
             payload: dict[str, Any] = jwt.decode(
                 token,
-                key,
+                public_key,
                 algorithms=["RS256"],
                 issuer=issuer,
                 options={"verify_aud": False},
             )
-        except JWTError as exc:
+        except PyJWTError as exc:
             raise exceptions.AuthenticationFailed(f"Token verification failed: {exc}") from exc
 
         self._check_audience(payload, kc["CLIENT_ID"])

@@ -4,13 +4,14 @@ Covers claim extraction, audience checks, the dev-bypass path, and a full RS256
 verify against a locally generated key + JWKS (get_jwks monkeypatched).
 """
 
+import json
 from typing import Any
 
+import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from jose import jwk, jwt
-from jose.constants import ALGORITHMS
+from jwt.algorithms import RSAAlgorithm
 from rest_framework.exceptions import AuthenticationFailed
 
 from apps.users.auth import keycloak as kc_module
@@ -29,15 +30,7 @@ def rsa_keys() -> dict[str, Any]:
         format=serialization.PrivateFormat.PKCS8,
         encryption_algorithm=serialization.NoEncryption(),
     ).decode()
-    public_pem = (
-        private_key.public_key()
-        .public_bytes(
-            encoding=serialization.Encoding.PEM,
-            format=serialization.PublicFormat.SubjectPublicKeyInfo,
-        )
-        .decode()
-    )
-    public_jwk = jwk.construct(public_pem, ALGORITHMS.RS256).to_dict()
+    public_jwk = json.loads(RSAAlgorithm.to_jwk(private_key.public_key()))
     public_jwk["kid"] = KID
     return {"private_pem": private_pem, "jwks": {"keys": [public_jwk]}}
 

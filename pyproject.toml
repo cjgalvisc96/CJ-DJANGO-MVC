@@ -13,7 +13,7 @@ dependencies = [
     "redis>=5.0",               # redis.asyncio for the cache wrapper
     "django-redis>=5.4",        # framework-level cache backend
     "django-environ>=0.11",     # .env-driven settings
-    "python-jose[cryptography]>=3.3",  # JWT/JWKS verification (Keycloak tokens)
+    "pyjwt[crypto]>=2.9",       # JWT/JWKS verification (no ecdsa dependency)
     "httpx>=0.27",              # async JWKS fetch
     "uvicorn[standard]>=0.30",  # ASGI server (dev + prod worker)
     "gunicorn>=22.0",           # prod process manager
@@ -26,6 +26,7 @@ dev = [
     "django-stubs[compatible-mypy]>=5.0",
     "djangorestframework-stubs>=3.15",
     "import-linter>=2.0",
+    "bandit>=1.7",              # Python source SAST (Trivy doesn't do code analysis)
 ]
 test = [
     "pytest>=8.2",
@@ -89,7 +90,7 @@ no_implicit_optional = true
 exclude = ['migrations/', '/tests/', 'conftest\.py']
 
 [[tool.mypy.overrides]]
-module = ["jose.*", "adrf.*", "environ.*", "factory.*"]
+module = ["adrf.*", "environ.*", "factory.*"]
 ignore_missing_imports = true
 
 [tool.django-stubs]
@@ -115,6 +116,12 @@ omit = ["*/migrations/*", "*/tests/*", "*/management/*", "config/*"]
 show_missing = true
 fail_under = 97
 exclude_lines = ["pragma: no cover", "raise NotImplementedError", "if TYPE_CHECKING:", "\\.\\.\\."]
+
+# --------------------------------------------------------------------------- #
+# Bandit — Python source SAST
+# --------------------------------------------------------------------------- #
+[tool.bandit]
+exclude_dirs = ["tests", ".venv"]
 
 # --------------------------------------------------------------------------- #
 # import-linter — architectural boundary contracts
