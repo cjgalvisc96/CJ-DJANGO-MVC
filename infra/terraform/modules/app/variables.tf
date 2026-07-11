@@ -54,6 +54,12 @@ variable "timeout" {
   default = 30
 }
 
+variable "migrate_timeout" {
+  type        = number
+  description = "Timeout for the one-off migration Lambda (migrations can be slow)."
+  default     = 300
+}
+
 variable "log_retention_days" {
   type    = number
   default = 14

@@ -57,3 +57,21 @@ CMD ["gunicorn", "config.asgi:application", \
      "--bind", "0.0.0.0:8000", \
      "--worker-class", "uvicorn.workers.UvicornWorker", \
      "--workers", "3"]
+
+# --------------------------------------------------------------------------- #
+# lambda — AWS Lambda container image. One image, two handlers:
+#   config.awslambda.api      -> ASGI API behind API Gateway (via Mangum)
+#   config.awslambda.migrate  -> one-off `manage.py migrate`
+# The Lambda function's image command selects the handler.
+# --------------------------------------------------------------------------- #
+FROM public.ecr.aws/lambda/python:3.13 AS lambda
+ENV DJANGO_SETTINGS_MODULE=config.settings.production
+WORKDIR ${LAMBDA_TASK_ROOT}
+COPY pyproject.toml README.md ./
+COPY apps ./apps
+COPY config ./config
+COPY manage.py ./
+# Install the project + runtime deps into the Lambda task root.
+RUN python -m pip install --no-cache-dir . && python -m pip cache purge || true
+CMD ["config.awslambda.api"]
+

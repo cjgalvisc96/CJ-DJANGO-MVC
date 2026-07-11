@@ -4,7 +4,8 @@ Deploys the async Django app to AWS with **no always-on compute**:
 
 | Concern      | Service                                             | Cost model         |
 |--------------|-----------------------------------------------------|--------------------|
-| Compute      | **Lambda** (container image, ASGI) + **API Gateway HTTP API** | per-request     |
+| Compute      | **Lambda** (container image, ASGI via **Mangum**) + **API Gateway HTTP API** | per-request |
+| Migrations   | **Lambda** (same image, `migrate` handler) — one-off | per-invoke        |
 | Database     | **Aurora Serverless v2** PostgreSQL (floor 0.5 ACU) | per-ACU-second     |
 | Cache        | **ElastiCache Serverless** (Valkey/Redis)           | per-use            |
 | Registry     | **ECR** (immutable tags, lifecycle-capped)          | storage            |
@@ -53,6 +54,19 @@ Three environments:
 - **dev** — cost-optimized: single NAT, deletion protection off.
 - **prod** — one NAT per AZ, Aurora deletion protection on, higher caps, reserved concurrency.
 
+## Deploy image
+
+One Lambda container image (`Dockerfile` target `lambda`, AWS Lambda base) serves
+two handlers, selected per function via the image command:
+
+- `config.awslambda.api` — the ASGI app behind API Gateway, adapted by **Mangum**.
+- `config.awslambda.migrate` — a one-off `manage.py migrate`.
+
+```bash
+task image:build                       # docker build --target lambda
+# then tag + push to the ECR repo (repository_url output) and deploy
+```
+
 ## Usage (via the Taskfile — `ENV` selects the environment)
 
 ```bash
@@ -66,15 +80,24 @@ task terragrunt:init  ENV=dev
 task terragrunt:plan  ENV=dev
 task terragrunt:apply ENV=dev
 
+# Run migrations (one-off migration Lambda), then the API is live
+task migrate:cloud    ENV=dev
+
 # IaC quality
 task terragrunt:fmt
 task terragrunt:trivy
 task terragrunt:infracost ENV=dev
 ```
 
+## Migrations (serverless, Django-native)
+
+Migrations run on a dedicated **`<prefix>-migrate` Lambda** — the same image with
+the `config.awslambda.migrate` handler, in the VPC with the DB secret injected. It
+runs `manage.py migrate --noinput` once per deploy and returns. Trigger it with
+`task migrate:cloud ENV=<env>` (which invokes the `migrate_invoke_command` output),
+after `terragrunt apply` and before shifting traffic.
+
 ## Notes
 
-- The Django container runs under Lambda via an ASGI adapter (AWS Lambda Web
-  Adapter or Mangum) — add it to the `prod` image before first deploy.
 - Reaching an **external** Keycloak requires egress; the single NAT gateway
   provides it. If Keycloak runs in-VPC, you can drop the NAT to cut fixed cost.

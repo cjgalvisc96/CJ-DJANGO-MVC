@@ -70,6 +70,7 @@ tasks:
       - uv run python manage.py migrate {{.CLI_ARGS}}
 
   makemigrations:
+    desc: Create new migrations from model changes
     cmds:
       - uv run python manage.py makemigrations {{.CLI_ARGS}}
 
@@ -77,6 +78,20 @@ tasks:
     desc: Seed demo users
     cmds:
       - uv run python manage.py seed_demo
+
+  # --- serverless deploy helpers ----------------------------------------- #
+  image:build:
+    desc: Build the AWS Lambda container image (Mangum API + migrate handler)
+    cmds:
+      - docker build --target lambda -t cj-django:lambda .
+
+  migrate:cloud:
+    desc: 'Run the one-off migration Lambda in AWS. Usage: task migrate:cloud ENV=dev'
+    vars:
+      ENV: '{{.ENV | default "dev"}}'
+    dir: 'infra/terragrunt/live/{{.ENV}}/app'
+    cmds:
+      - eval "$(terragrunt output -raw migrate_invoke_command)"
 
   run:
     desc: Run the ASGI dev server (uvicorn, reload)

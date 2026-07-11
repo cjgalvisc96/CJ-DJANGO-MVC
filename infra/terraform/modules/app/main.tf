@@ -5,6 +5,8 @@ terraform {
   }
 }
 
+data "aws_region" "current" {}
+
 # AWS-managed RDS secret ({username,password}) injected into the function env at
 # deploy so the app's env-driven settings work unchanged.
 data "aws_secretsmanager_secret_version" "db" {
@@ -19,6 +21,24 @@ locals {
   db_creds   = jsondecode(data.aws_secretsmanager_secret_version.db.secret_string)
   app_config = jsondecode(data.aws_secretsmanager_secret_version.app.secret_string)
   redis_url  = "redis://${var.cache_address}:${var.cache_port}/0"
+
+  # Shared by the API and migration Lambdas (same image, same env).
+  lambda_env = {
+    DJANGO_SETTINGS_MODULE = "config.settings.production"
+    DEBUG                  = "false"
+    ALLOWED_HOSTS          = "*"
+    DB_HOST                = var.db_endpoint
+    DB_NAME                = var.db_name
+    DB_USER                = local.db_creds.username
+    DB_PASSWORD            = local.db_creds.password
+    DB_PORT                = "5432"
+    REDIS_URL              = local.redis_url
+    DJANGO_SECRET_KEY      = local.app_config.DJANGO_SECRET_KEY
+    KEYCLOAK_SERVER_URL    = local.app_config.KEYCLOAK_SERVER_URL
+    KEYCLOAK_REALM         = local.app_config.KEYCLOAK_REALM
+    KEYCLOAK_CLIENT_ID     = local.app_config.KEYCLOAK_CLIENT_ID
+    SECURE_SSL_REDIRECT    = "false"
+  }
 }
 
 # --- IAM -------------------------------------------------------------------- #
@@ -75,7 +95,7 @@ resource "aws_cloudwatch_log_group" "apigw" {
   kms_key_id        = var.kms_key_arn
 }
 
-# --- Lambda (container image running Django ASGI) --------------------------- #
+# --- Lambda: API (container image, Django ASGI via Mangum) ------------------ #
 resource "aws_lambda_function" "api" {
   function_name = "${var.name_prefix}-api"
   role          = aws_iam_role.lambda.arn
@@ -85,6 +105,11 @@ resource "aws_lambda_function" "api" {
   timeout       = var.timeout
 
   reserved_concurrent_executions = var.reserved_concurrency
+
+  # Mangum ASGI handler (baked into the image; selects the API entrypoint).
+  image_config {
+    command = ["config.awslambda.api"]
+  }
 
   tracing_config {
     mode = "Active" # X-Ray end-to-end tracing
@@ -96,25 +121,42 @@ resource "aws_lambda_function" "api" {
   }
 
   environment {
-    variables = {
-      DJANGO_SETTINGS_MODULE = "config.settings.production"
-      DEBUG                  = "false"
-      ALLOWED_HOSTS          = "*"
-      DB_HOST                = var.db_endpoint
-      DB_NAME                = var.db_name
-      DB_USER                = local.db_creds.username
-      DB_PASSWORD            = local.db_creds.password
-      DB_PORT                = "5432"
-      REDIS_URL              = local.redis_url
-      DJANGO_SECRET_KEY      = local.app_config.DJANGO_SECRET_KEY
-      KEYCLOAK_SERVER_URL    = local.app_config.KEYCLOAK_SERVER_URL
-      KEYCLOAK_REALM         = local.app_config.KEYCLOAK_REALM
-      KEYCLOAK_CLIENT_ID     = local.app_config.KEYCLOAK_CLIENT_ID
-      SECURE_SSL_REDIRECT    = "false"
-    }
+    variables = local.lambda_env
   }
 
   depends_on = [aws_cloudwatch_log_group.lambda]
+}
+
+# --- Lambda: migrations (one-off `manage.py migrate`) ----------------------- #
+resource "aws_cloudwatch_log_group" "migrate" {
+  name              = "/aws/lambda/${var.name_prefix}-migrate"
+  retention_in_days = var.log_retention_days
+  kms_key_id        = var.kms_key_arn
+}
+
+resource "aws_lambda_function" "migrate" {
+  function_name = "${var.name_prefix}-migrate"
+  role          = aws_iam_role.lambda.arn
+  package_type  = "Image"
+  image_uri     = var.image_uri
+  memory_size   = 512
+  timeout       = var.migrate_timeout
+
+  # Same image, different handler: runs Django migrations then returns.
+  image_config {
+    command = ["config.awslambda.migrate"]
+  }
+
+  vpc_config {
+    subnet_ids         = var.private_subnet_ids
+    security_group_ids = [var.lambda_security_group_id]
+  }
+
+  environment {
+    variables = local.lambda_env
+  }
+
+  depends_on = [aws_cloudwatch_log_group.migrate]
 }
 
 # --- API Gateway HTTP API (cheaper than REST API) --------------------------- #
@@ -170,4 +212,13 @@ output "api_endpoint" {
 
 output "lambda_function_name" {
   value = aws_lambda_function.api.function_name
+}
+
+output "migrate_function_name" {
+  value = aws_lambda_function.migrate.function_name
+}
+
+output "migrate_invoke_command" {
+  description = "Run the one-off migration Lambda and print its output."
+  value       = "aws lambda invoke --function-name ${aws_lambda_function.migrate.function_name} --region ${data.aws_region.current.region} /dev/stdout"
 }

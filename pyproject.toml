@@ -17,6 +17,7 @@ dependencies = [
     "httpx>=0.27",              # async JWKS fetch
     "uvicorn[standard]>=0.30",  # ASGI server (dev + prod worker)
     "gunicorn>=22.0",           # prod process manager
+    "mangum>=0.18",             # ASGI -> AWS Lambda adapter (API handler)
 ]
 
 [dependency-groups]

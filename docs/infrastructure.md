@@ -40,12 +40,18 @@ provider's `default_tags`, so every taggable resource is compliant by constructi
 ## Deploy
 
 ```bash
-cd infra/terragrunt/live/dev
-terragrunt run-all init
-terragrunt run-all plan
-terragrunt run-all apply
+task terragrunt:init  ENV=dev
+task terragrunt:plan  ENV=dev
+task terragrunt:apply ENV=dev
+task migrate:cloud    ENV=dev   # run migrations (one-off Lambda), then API is live
 ```
 
 Prerequisites per env: an S3 state bucket and a DynamoDB lock table (named in
-`env.hcl`), plus AWS credentials. The `prod` image must bundle an ASGI-to-Lambda
-adapter (AWS Lambda Web Adapter or Mangum) before first deploy.
+`env.hcl`), plus AWS credentials.
+
+## Migrations (serverless)
+
+The API runs on Lambda as an ASGI app via **Mangum**. Migrations run on a
+dedicated **`<prefix>-migrate` Lambda** — the same container image with the
+`config.awslambda.migrate` handler — which runs `manage.py migrate` once per
+deploy inside the VPC. Trigger it with `task migrate:cloud ENV=<env>`.

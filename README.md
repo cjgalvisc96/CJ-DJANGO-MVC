@@ -56,8 +56,16 @@ settings): send `X-Dev-Sub` / `X-Dev-Roles` headers instead of a JWT.
 ## Quality gates
 
 ```bash
-task check:all     # ruff + mypy (django-stubs) + import-linter
-task test          # pytest (needs Postgres up)
+task check:all     # ruff + mypy (django-stubs) + import-linter + bandit
+task test          # pytest (in-memory SQLite; no services needed)
+task trivy         # dependency CVEs + secrets + Dockerfile misconfig
+```
+
+## Docs
+
+```bash
+task docs:serve    # live docs at http://localhost:8003
+task docs:build    # build the static site (strict)
 ```
 
 ## Requirements
