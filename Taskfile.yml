@@ -85,10 +85,10 @@ tasks:
 
   # --- docker ------------------------------------------------------------ #
   docker:up:
-    desc: Bring up the full stack (postgres, redis, keycloak, app)
+    desc: Bring up the full stack (postgres, redis, keycloak, app), then tail the API logs
     cmds:
       - docker compose up -d --build
-      - docker compose ps
+      - docker compose logs -f app
 
   docker:down:
     desc: Tear down the stack
