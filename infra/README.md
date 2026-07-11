@@ -1,0 +1,80 @@
+# Infrastructure — fully serverless AWS (Terraform + Terragrunt)
+
+Deploys the async Django app to AWS with **no always-on compute**:
+
+| Concern      | Service                                             | Cost model         |
+|--------------|-----------------------------------------------------|--------------------|
+| Compute      | **Lambda** (container image, ASGI) + **API Gateway HTTP API** | per-request     |
+| Database     | **Aurora Serverless v2** PostgreSQL (floor 0.5 ACU) | per-ACU-second     |
+| Cache        | **ElastiCache Serverless** (Valkey/Redis)           | per-use            |
+| Registry     | **ECR** (immutable tags, lifecycle-capped)          | storage            |
+| Secrets      | **Secrets Manager** (app config + RDS-managed creds)| per-secret         |
+| Egress       | **1 NAT gateway** + free S3 gateway endpoint        | ~$33/mo fixed      |
+
+The only meaningful fixed cost is the single NAT gateway (~$33/mo); everything
+else is usage-based. This stays far below the repo's $250/mo cost guardrail.
+
+## Layout
+
+```
+infra/
+├── terraform/modules/       # reusable, provider-pinned modules
+│   ├── network/  (VPC, subnets, 1 NAT, S3 endpoint, SGs)
+│   ├── ecr/  secrets/  database/  cache/  app/
+└── terragrunt/
+    ├── root.hcl             # remote state (S3+DynamoDB) + provider + default tags
+    └── live/
+        ├── dev/   (env.hcl + network/ ecr/ secrets/ database/ cache/ app/)
+        └── prod/  (same units; HA NAT, deletion protection, larger caps)
+```
+
+## DRY structure (modern Terragrunt)
+
+Each module is wired **once** in `_envcommon/<module>.hcl` (source + dependencies +
+baseline inputs). Every live unit is a thin include that overrides only what differs:
+
+```hcl
+include "root"      { path = find_in_parent_folders("root.hcl") }
+include "envcommon" {
+  path           = "${dirname(find_in_parent_folders("root.hcl"))}/_envcommon/network.hcl"
+  merge_strategy = "deep"
+}
+inputs = { single_nat_gateway = false }   # prod-only override
+```
+
+`root.hcl` also injects the org-mandated tags (`Service`, `Environment`) via
+`default_tags`, sets a modern `errors { retry }` block, and — when `env.hcl`
+provides `aws_endpoint` — retargets the AWS provider at **floci** with a local
+state backend.
+
+Three environments:
+
+- **local** — targets the floci emulator (`aws_endpoint`), local state. No AWS needed.
+- **dev** — cost-optimized: single NAT, deletion protection off.
+- **prod** — one NAT per AZ, Aurora deletion protection on, higher caps, reserved concurrency.
+
+## Usage (via the Taskfile — `ENV` selects the environment)
+
+```bash
+# Local emulator — test the whole stack offline
+task floci:up
+task terragrunt:init  ENV=local
+task terragrunt:plan  ENV=local
+
+# Real AWS (dev/prod) — needs an S3 state bucket + DynamoDB lock table (env.hcl)
+task terragrunt:init  ENV=dev
+task terragrunt:plan  ENV=dev
+task terragrunt:apply ENV=dev
+
+# IaC quality
+task terragrunt:fmt
+task terragrunt:trivy
+task terragrunt:infracost ENV=dev
+```
+
+## Notes
+
+- The Django container runs under Lambda via an ASGI adapter (AWS Lambda Web
+  Adapter or Mangum) — add it to the `prod` image before first deploy.
+- Reaching an **external** Keycloak requires egress; the single NAT gateway
+  provides it. If Keycloak runs in-VPC, you can drop the NAT to cut fixed cost.

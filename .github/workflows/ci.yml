@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_FROZEN: "1"
+
+jobs:
+  quality:
+    name: Lint · Types · Architecture
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install go-task
+        uses: arduino/setup-task@v2
+        with:
+          version: 3.x
+      - run: uv sync
+      - name: Quality gates (ruff + mypy + import-linter)
+        run: task check:all
+
+  test:
+    name: Tests (parallel + coverage ≥97%)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: cj_django
+          POSTGRES_USER: cj_django
+          POSTGRES_PASSWORD: cj_django
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U cj_django"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      REDIS_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install go-task
+        uses: arduino/setup-task@v2
+        with:
+          version: 3.x
+      - run: uv sync
+      - name: Tests + coverage gate
+        run: task test:coverage
+
+  trivy:
+    name: Trivy vulnerability scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Trivy
+        uses: aquasecurity/setup-trivy@v0.2.0
+      - name: Install go-task
+        uses: arduino/setup-task@v2
+        with:
+          version: 3.x
+      - name: Trivy scan (vuln + secret + misconfig)
+        run: task trivy

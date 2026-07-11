@@ -1,0 +1,216 @@
+version: "3"
+
+vars:
+  KC_URL: '{{.KC_URL | default "http://localhost:8080"}}'
+  KC_REALM: cj-realm
+  KC_CLIENT: cj-django-api
+
+tasks:
+  default:
+    cmds:
+      - task --list
+    silent: true
+
+  # --- environment ------------------------------------------------------- #
+  env:create:
+    desc: Sync the uv virtualenv (dev + test groups) and copy .env
+    cmds:
+      - uv sync
+      - '[ -f .env ] || cp .env.example .env'
+
+  # --- quality gates ----------------------------------------------------- #
+  check:linter:
+    desc: Ruff lint + format check
+    cmds:
+      - uv run ruff check .
+      - uv run ruff format --check .
+
+  fix:linter:
+    desc: Ruff autofix + format
+    cmds:
+      - uv run ruff check --fix .
+      - uv run ruff format .
+
+  check:types:
+    desc: mypy (django-stubs)
+    cmds:
+      - uv run mypy apps config
+
+  check:architecture:
+    desc: import-linter boundary contracts
+    cmds:
+      - uv run lint-imports
+
+  check:all:
+    desc: Run every quality gate
+    cmds:
+      - task: check:linter
+      - task: check:types
+      - task: check:architecture
+
+  # --- tests ------------------------------------------------------------- #
+  test:
+    desc: Run the test suite (needs Postgres up)
+    cmds:
+      - uv run pytest {{.CLI_ARGS}}
+
+  test:coverage:
+    desc: Run tests with coverage report
+    cmds:
+      - uv run pytest --cov --cov-report=term-missing
+
+  # --- django ------------------------------------------------------------ #
+  migrate:
+    desc: Apply database migrations
+    cmds:
+      - uv run python manage.py migrate {{.CLI_ARGS}}
+
+  makemigrations:
+    cmds:
+      - uv run python manage.py makemigrations {{.CLI_ARGS}}
+
+  seed:
+    desc: Seed demo users
+    cmds:
+      - uv run python manage.py seed_demo
+
+  run:
+    desc: Run the ASGI dev server (uvicorn, reload)
+    cmds:
+      - uv run uvicorn config.asgi:application --reload --host 0.0.0.0 --port 8000
+
+  # --- docker ------------------------------------------------------------ #
+  docker:up:
+    desc: Bring up the full stack (postgres, redis, keycloak, app)
+    cmds:
+      - docker compose up -d --build
+      - docker compose ps
+
+  docker:down:
+    desc: Tear down the stack
+    cmds:
+      - docker compose down {{.CLI_ARGS}}
+
+  docker:logs:
+    cmds:
+      - docker compose logs -f {{.CLI_ARGS}}
+
+  docker:prune:
+    desc: Remove everything (containers, volumes, network, built images) — reset from scratch
+    cmds:
+      - docker compose down --volumes --remove-orphans --rmi local
+      - docker network rm django-mvc-net 2>/dev/null || true
+      - docker volume rm cj-django-mvc_pgdata 2>/dev/null || true
+      - 'echo "Environment reset. Run: task docker:up"'
+
+  # --- infrastructure (terragrunt) --------------------------------------- #
+  # All terragrunt:* tasks target infra/terragrunt/live/$ENV (default: dev).
+  # Usage: task terragrunt:plan ENV=prod
+  terragrunt:init:
+    desc: 'terragrunt init (all units). Usage: task terragrunt:init ENV=dev'
+    vars:
+      ENV: '{{.ENV | default "dev"}}'
+    dir: 'infra/terragrunt/live/{{.ENV}}'
+    env:
+      TG_NON_INTERACTIVE: "true"
+    cmds:
+      - terragrunt run --all -- init {{.CLI_ARGS}}
+
+  terragrunt:plan:
+    desc: 'terragrunt plan (all units). Usage: task terragrunt:plan ENV=dev'
+    vars:
+      ENV: '{{.ENV | default "dev"}}'
+    dir: 'infra/terragrunt/live/{{.ENV}}'
+    env:
+      TG_NON_INTERACTIVE: "true"
+    cmds:
+      - terragrunt run --all -- plan {{.CLI_ARGS}}
+
+  terragrunt:apply:
+    desc: 'terragrunt apply (all units). Usage: task terragrunt:apply ENV=dev'
+    vars:
+      ENV: '{{.ENV | default "dev"}}'
+    dir: 'infra/terragrunt/live/{{.ENV}}'
+    env:
+      TG_NON_INTERACTIVE: "true"
+    cmds:
+      - terragrunt run --all -- apply {{.CLI_ARGS}}
+
+  terragrunt:destroy:
+    desc: 'terragrunt destroy (all units). Usage: task terragrunt:destroy ENV=dev'
+    vars:
+      ENV: '{{.ENV | default "dev"}}'
+    dir: 'infra/terragrunt/live/{{.ENV}}'
+    env:
+      TG_NON_INTERACTIVE: "true"
+    cmds:
+      - terragrunt run --all -- destroy {{.CLI_ARGS}}
+
+  terragrunt:fmt:
+    desc: Format all Terraform + Terragrunt files
+    cmds:
+      - terraform fmt -recursive infra/terraform
+      - terragrunt hcl format --working-dir infra/terragrunt
+
+  terragrunt:trivy:
+    desc: Trivy misconfiguration scan of the infra IaC
+    cmds:
+      - trivy config --severity HIGH,CRITICAL infra
+
+  terragrunt:infracost:
+    desc: 'Infracost estimate for an env. Usage: task terragrunt:infracost ENV=dev'
+    vars:
+      ENV: '{{.ENV | default "dev"}}'
+    cmds:
+      - infracost breakdown --path infra/terragrunt/live/{{.ENV}}
+
+  floci:up:
+    desc: Start the floci local AWS emulator (for ENV=local)
+    cmds:
+      - docker compose --profile infra up -d floci
+      - 'echo "floci up on http://localhost:4566 — try: task terragrunt:plan ENV=local"'
+
+  floci:down:
+    desc: Stop the floci local AWS emulator
+    cmds:
+      - docker compose --profile infra stop floci
+
+  # --- docs -------------------------------------------------------------- #
+  docs:serve:
+    desc: Serve the docs locally (mkdocs, :8001)
+    cmds:
+      - uv run --group docs mkdocs serve -a localhost:8001
+
+  docs:build:
+    desc: Build the docs site (strict)
+    cmds:
+      - uv run --group docs mkdocs build --strict
+
+  # --- security ---------------------------------------------------------- #
+  trivy:
+    desc: Scan the repo for vulnerabilities, misconfig, and secrets (Trivy)
+    cmds:
+      - trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --ignore-unfixed .
+
+  # --- housekeeping ------------------------------------------------------ #
+  remove:cache:
+    desc: Remove all tool caches and generated artifacts
+    cmds:
+      - rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage coverage.xml htmlcov
+      - find . -type d -name '__pycache__' -not -path './.venv/*' -prune -exec rm -rf {} +
+      - find . -type d -name '*.egg-info' -not -path './.venv/*' -prune -exec rm -rf {} +
+      - uv cache prune 2>/dev/null || true
+      - 'echo "Caches removed."'
+
+  # --- helpers ----------------------------------------------------------- #
+  kc:token:
+    desc: 'Fetch a JWT via password grant. Usage: task kc:token -- admin@example.com admin'
+    cmds:
+      - |
+        USER="{{if .CLI_ARGS}}{{index .CLI_ARGS 0}}{{else}}member@example.com{{end}}"
+        PASS="{{if .CLI_ARGS}}{{index .CLI_ARGS 1}}{{else}}member{{end}}"
+        curl -s -X POST "{{.KC_URL}}/realms/{{.KC_REALM}}/protocol/openid-connect/token" \
+          -d "grant_type=password" \
+          -d "client_id={{.KC_CLIENT}}" \
+          -d "username=$USER" \
+          -d "password=$PASS" | python -c "import sys,json; print(json.load(sys.stdin)['access_token'])"

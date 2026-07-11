@@ -1,0 +1,146 @@
+[project]
+name = "cj-django-mvc"
+version = "0.1.0"
+description = "Async Django modular-monolith (HackSoft Styleguide) with Keycloak RBAC and Redis cache"
+readme = "README.md"
+requires-python = ">=3.13"
+authors = [{ name = "Cristian Galvis", email = "cjgalvisc@unal.edu.co" }]
+dependencies = [
+    "django>=5.2",
+    "djangorestframework>=3.15",
+    "adrf>=0.1.9",              # async views/serializers/viewsets for DRF
+    "psycopg[binary]>=3.2",     # psycopg3 (async-capable) Postgres driver
+    "redis>=5.0",               # redis.asyncio for the cache wrapper
+    "django-redis>=5.4",        # framework-level cache backend
+    "django-environ>=0.11",     # .env-driven settings
+    "python-jose[cryptography]>=3.3",  # JWT/JWKS verification (Keycloak tokens)
+    "httpx>=0.27",              # async JWKS fetch
+    "uvicorn[standard]>=0.30",  # ASGI server (dev + prod worker)
+    "gunicorn>=22.0",           # prod process manager
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "django-stubs[compatible-mypy]>=5.0",
+    "djangorestframework-stubs>=3.15",
+    "import-linter>=2.0",
+]
+test = [
+    "pytest>=8.2",
+    "pytest-django>=4.8",
+    "pytest-asyncio>=0.23",
+    "factory-boy>=3.3",
+    "pytest-cov>=5.0",
+    "pytest-xdist>=3.6",       # parallel test execution (-n)
+    "pytest-randomly>=3.15",   # randomized test order each run
+]
+
+docs = [
+    "mkdocs-material>=9.5",
+]
+
+[tool.uv]
+default-groups = ["dev", "test"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["apps", "config"]
+
+# --------------------------------------------------------------------------- #
+# Ruff
+# --------------------------------------------------------------------------- #
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["apps", "config"]
+extend-exclude = ["*/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B", "C4", "SIM", "RUF", "DJ"]
+ignore = []
+
+[tool.ruff.lint.isort]
+known-first-party = ["apps", "config"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101"]
+
+# --------------------------------------------------------------------------- #
+# mypy + django-stubs
+# --------------------------------------------------------------------------- #
+[tool.mypy]
+python_version = "3.13"
+plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
+# Pragmatic (not --strict): several core deps (adrf, factory_boy, python-jose)
+# ship no type stubs, so full strict mode is mostly subclass-of-Any noise.
+check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_subclassing_any = false
+warn_return_any = false
+warn_redundant_casts = true
+warn_unused_ignores = false
+no_implicit_optional = true
+exclude = ['migrations/', '/tests/', 'conftest\.py']
+
+[[tool.mypy.overrides]]
+module = ["jose.*", "adrf.*", "environ.*", "factory.*"]
+ignore_missing_imports = true
+
+[tool.django-stubs]
+django_settings_module = "config.settings.test"
+
+# --------------------------------------------------------------------------- #
+# pytest
+# --------------------------------------------------------------------------- #
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["test_*.py"]
+asyncio_mode = "auto"
+# Parallel by default (-n auto via pytest-xdist); --dist loadscope keeps each
+# module on one worker. Order is randomized every run by pytest-randomly.
+addopts = "-q --strict-markers -n auto --dist loadscope"
+
+[tool.coverage.run]
+branch = true
+source = ["apps"]
+omit = ["*/migrations/*", "*/tests/*", "*/management/*", "config/*"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 97
+exclude_lines = ["pragma: no cover", "raise NotImplementedError", "if TYPE_CHECKING:", "\\.\\.\\."]
+
+# --------------------------------------------------------------------------- #
+# import-linter — architectural boundary contracts
+# --------------------------------------------------------------------------- #
+[tool.importlinter]
+root_packages = ["apps"]
+
+[[tool.importlinter.contracts]]
+name = "Feature apps are independent (common is the only shared kernel)"
+type = "independence"
+modules = ["apps.users"]
+
+[[tool.importlinter.contracts]]
+name = "Models must not import services/apis (keep logic out of models)"
+type = "forbidden"
+source_modules = ["apps.users.models", "apps.common.models"]
+forbidden_modules = [
+    "apps.users.services",
+    "apps.users.apis",
+    "apps.common.services",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Selectors must not import services (reads never trigger writes)"
+type = "forbidden"
+source_modules = ["apps.users.selectors", "apps.common.selectors"]
+forbidden_modules = ["apps.users.services", "apps.common.services"]
+allow_indirect_imports = true

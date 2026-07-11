@@ -1,0 +1,66 @@
+# CJ-DJANGO-MVC
+
+An **async** Django modular-monolith following the
+[HackSoft Django-Styleguide](https://github.com/HackSoftware/Django-Styleguide),
+with the infra/quality practices of the `CJ-PY-MODULAR-MONOLITHIC` reference.
+
+- **Auth & RBAC** via Keycloak (OIDC bearer tokens; realm roles `admin` / `member`).
+- **Redis** cache (namespace-aware async wrapper + read-through `cached()` helper).
+- **PostgreSQL** persistence via Django's async ORM (`aget`/`acreate`/`asave`).
+- Served over **ASGI** (uvicorn); fully `async`/`await` end-to-end.
+
+## Architecture
+
+Flat Styleguide layout — business logic in `services/` and `selectors/`
+(directory packages), thin `adrf` APIs, `Serializer` over `ModelSerializer`.
+
+```
+apps/
+  common/                 # shared kernel
+    models.py             # BaseModel (UUID pk, timestamps, soft delete)
+    cache.py              # async RedisCache + cached()
+    services/ selectors/  # model_update, shared helpers
+    exceptions.py logging.py health.py pagination.py
+  users/                  # Keycloak auth + RBAC
+    models.py             # custom User (keycloak_id, roles), Role choices
+    auth/keycloak.py      # bearer-token verification (JWKS) -> claims -> synced user
+    auth/permissions.py   # HasRole / HasAnyRole
+    services/ selectors/  # user_create/update/sync, user_get/list
+    apis.py urls.py
+config/                   # settings/{base,local,production,test}, asgi/wsgi, urls
+```
+
+## Quick start
+
+```bash
+task env:create        # uv sync + copy .env
+task docker:up         # postgres + redis + keycloak + app (migrates & seeds)
+curl localhost:8000/health/
+```
+
+### Exercise auth & RBAC
+
+```bash
+# Grab tokens (Keycloak seeded with admin@example.com / member@example.com)
+ADMIN=$(task kc:token -- admin@example.com admin)
+MEMBER=$(task kc:token -- member@example.com member)
+
+curl -H "Authorization: Bearer $MEMBER" localhost:8000/api/v1/users/me/     # 200
+curl -H "Authorization: Bearer $MEMBER" localhost:8000/api/v1/users/        # 403 (admin only)
+curl -H "Authorization: Bearer $ADMIN"  localhost:8000/api/v1/users/        # 200
+```
+
+Local development also supports a **dev bypass** (enabled in `local`/`test`
+settings): send `X-Dev-Sub` / `X-Dev-Roles` headers instead of a JWT.
+
+## Quality gates
+
+```bash
+task check:all     # ruff + mypy (django-stubs) + import-linter
+task test          # pytest (needs Postgres up)
+```
+
+## Requirements
+
+Python 3.13+ (tested on 3.14), Docker, [uv](https://docs.astral.sh/uv/),
+[go-task](https://taskfile.dev/).
