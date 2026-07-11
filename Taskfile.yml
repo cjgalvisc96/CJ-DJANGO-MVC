@@ -204,13 +204,14 @@ tasks:
 
   # --- housekeeping ------------------------------------------------------ #
   remove:cache:
-    desc: Remove all tool caches and generated artifacts
+    desc: Remove all tool caches, the venv, and generated artifacts
     cmds:
-      - rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage coverage.xml htmlcov
+      - rm -rf .pytest_cache .mypy_cache .ruff_cache .import_linter_cache .coverage coverage.xml htmlcov
+      - rm -rf .venv site
       - find . -type d -name '__pycache__' -not -path './.venv/*' -prune -exec rm -rf {} +
       - find . -type d -name '*.egg-info' -not -path './.venv/*' -prune -exec rm -rf {} +
       - uv cache prune 2>/dev/null || true
-      - 'echo "Caches removed."'
+      - 'echo "Caches removed. Re-run: task env:create"'
 
   # --- helpers ----------------------------------------------------------- #
   kc:token:
