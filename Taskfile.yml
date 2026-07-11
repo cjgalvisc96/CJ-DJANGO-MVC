@@ -120,6 +120,18 @@ tasks:
     desc: Bring up the full stack (postgres, redis, keycloak, app, lgtm telemetry), then tail the API logs
     cmds:
       - docker compose up -d --build
+      - |
+        # Resolve the actually-published host ports (fall back to the defaults).
+        APP_P=$(docker compose port app 8000 2>/dev/null | cut -d: -f2)
+        KC_P=$(docker compose port keycloak 8080 2>/dev/null | cut -d: -f2)
+        GF_P=$(docker compose port lgtm 3000 2>/dev/null | cut -d: -f2)
+        echo ""
+        echo "  ── Stack ready ──────────────────────────────────────────────"
+        echo "  API:       http://localhost:${APP_P:-8001}   (/api/docs/ · /admin/ · /health/)"
+        echo "  Keycloak:  http://localhost:${KC_P:-8081}   (admin / admin)"
+        echo "  Grafana:   http://localhost:${GF_P:-3001}   (traces · metrics · logs)"
+        echo "  ─────────────────────────────────────────────────────────────"
+        echo ""
       - docker compose logs -f app
 
   docker:down:
