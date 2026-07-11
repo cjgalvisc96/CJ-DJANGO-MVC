@@ -51,6 +51,9 @@ jobs:
           --health-cmd "redis-cli ping"
           --health-interval 5s --health-timeout 3s --health-retries 10
     env:
+      # Run CI against real Postgres (the app deploys on Aurora Postgres) to catch
+      # backend-specific behavior; local runs default to in-memory SQLite.
+      USE_POSTGRES_TEST: "1"
       DB_HOST: localhost
       DB_PORT: "5432"
       REDIS_URL: redis://localhost:6379/0

@@ -3,15 +3,27 @@
 import secrets
 
 from .base import *  # noqa: F403
-from .base import DATABASES, KEYCLOAK, RATE_LIMIT
+from .base import DATABASES, KEYCLOAK, RATE_LIMIT, env
 
 DEBUG = False
 # Generated per run — no hardcoded secret. Tests never persist across processes.
 SECRET_KEY = secrets.token_urlsafe(50)
 
-# Tests run on the host (CI service containers / local docker-compose port maps),
-# where Postgres is on localhost — regardless of the compose-oriented .env host.
-DATABASES["default"]["HOST"] = "localhost"
+# By default tests run against an in-memory SQLite database so they need **no
+# external services** (no Docker/Postgres) — handy when other projects are using
+# the local Postgres port. Django's async ORM works over SQLite (thread-pooled).
+# Set USE_POSTGRES_TEST=1 to run against the real Postgres instead (CI does this,
+# to catch Postgres-specific behavior since the app deploys on Aurora Postgres).
+if env.bool("USE_POSTGRES_TEST", default=False):
+    # Tests run on the host / CI runner: reach Postgres on localhost at its
+    # published port (POSTGRES_PORT=5433 locally to avoid clashes; 5432 in CI).
+    DATABASES["default"]["HOST"] = "localhost"
+    DATABASES["default"]["PORT"] = env.int("POSTGRES_PORT", default=5432)
+else:
+    DATABASES["default"] = {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": ":memory:",
+    }
 
 # Tests exercise auth via the header bypass instead of standing up Keycloak.
 # Pin Keycloak settings so token-verification tests are deterministic regardless

@@ -1,7 +1,8 @@
 version: "3"
 
 vars:
-  KC_URL: '{{.KC_URL | default "http://localhost:8080"}}'
+  # Keycloak is published on 8081 (not 8080) to avoid clashing with other local stacks.
+  KC_URL: '{{.KC_URL | default "http://localhost:8081"}}'
   KC_REALM: cj-realm
   KC_CLIENT: cj-django-api
 
@@ -50,13 +51,15 @@ tasks:
       - task: bandit
 
   # --- tests ------------------------------------------------------------- #
+  # Tests use in-memory SQLite by default — no Docker / external services needed.
+  # Set USE_POSTGRES_TEST=1 (with `task docker:up`) to run against real Postgres.
   test:
-    desc: Run the test suite (needs Postgres up)
+    desc: Run the test suite (in-memory SQLite; no services needed)
     cmds:
       - uv run pytest {{.CLI_ARGS}}
 
   test:coverage:
-    desc: Run tests with coverage report
+    desc: Run tests with coverage report (in-memory SQLite; no services needed)
     cmds:
       - uv run pytest --cov --cov-report=term-missing
 
@@ -169,7 +172,7 @@ tasks:
     desc: Start the floci local AWS emulator (for ENV=local)
     cmds:
       - docker compose --profile infra up -d floci
-      - 'echo "floci up on http://localhost:4566 — try: task terragrunt:plan ENV=local"'
+      - 'echo "floci up on http://localhost:4567 — try: task terragrunt:plan ENV=local"'
 
   floci:down:
     desc: Stop the floci local AWS emulator
@@ -178,9 +181,9 @@ tasks:
 
   # --- docs -------------------------------------------------------------- #
   docs:serve:
-    desc: Serve the docs locally (mkdocs, :8001)
+    desc: Serve the docs locally (mkdocs, :8003 — avoids the app's 8001)
     cmds:
-      - uv run --group docs mkdocs serve -a localhost:8001
+      - uv run --group docs mkdocs serve -a localhost:8003
 
   docs:build:
     desc: Build the docs site (strict)

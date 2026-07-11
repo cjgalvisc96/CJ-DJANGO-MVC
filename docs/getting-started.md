@@ -10,7 +10,7 @@
 ```bash
 task env:create        # uv sync (dev+test groups) + copy .env
 task docker:up         # postgres + redis + keycloak + app (migrates & seeds)
-curl localhost:8000/health/
+curl localhost:8001/health/
 ```
 
 `task docker:up` brings up the whole stack; the `app` container runs migrations,
@@ -32,9 +32,9 @@ task run               # uvicorn config.asgi:application --reload
 ADMIN=$(task kc:token -- admin@example.com admin)
 MEMBER=$(task kc:token -- member@example.com member)
 
-curl -H "Authorization: Bearer $MEMBER" localhost:8000/api/v1/users/me/   # 200
-curl -H "Authorization: Bearer $MEMBER" localhost:8000/api/v1/users/      # 403 (admin only)
-curl -H "Authorization: Bearer $ADMIN"  localhost:8000/api/v1/users/      # 200
+curl -H "Authorization: Bearer $MEMBER" localhost:8001/api/v1/users/me/   # 200
+curl -H "Authorization: Bearer $MEMBER" localhost:8001/api/v1/users/      # 403 (admin only)
+curl -H "Authorization: Bearer $ADMIN"  localhost:8001/api/v1/users/      # 200
 ```
 
 In `local`/`test` settings a **dev bypass** is enabled: send `X-Dev-Sub` and

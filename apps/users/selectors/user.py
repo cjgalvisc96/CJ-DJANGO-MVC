@@ -19,7 +19,11 @@ def _user_queryset(*, search: str | None, role: str | None) -> QuerySet[User]:
     if search:
         qs = qs.filter(Q(email__icontains=search) | Q(username__icontains=search))
     if role:
-        qs = qs.filter(roles__contains=[role])
+        # "roles JSON array contains this exact token" — portable across Postgres
+        # and SQLite. Matching the quoted token (e.g. `"admin"`) avoids prefix
+        # collisions like admin vs administrator. (JSONField `__contains` would be
+        # more efficient but is Postgres-only, so it breaks local SQLite test runs.)
+        qs = qs.filter(roles__icontains=f'"{role}"')
     return qs
 
 

@@ -39,7 +39,10 @@ test = [
 ]
 
 docs = [
-    "mkdocs-material>=9.5",
+    # Pin below 9.7: 9.7.x wheels ship without the bundled Material Design icon
+    # set (.icons/material/*), which the theme's default logo + palette toggles
+    # need — mkdocs serve/build fails with TemplateNotFound otherwise.
+    "mkdocs-material>=9.5,<9.7",
 ]
 
 [tool.uv]

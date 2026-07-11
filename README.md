@@ -35,7 +35,7 @@ config/                   # settings/{base,local,production,test}, asgi/wsgi, ur
 ```bash
 task env:create        # uv sync + copy .env
 task docker:up         # postgres + redis + keycloak + app (migrates & seeds)
-curl localhost:8000/health/
+curl localhost:8001/health/
 ```
 
 ### Exercise auth & RBAC
@@ -45,9 +45,9 @@ curl localhost:8000/health/
 ADMIN=$(task kc:token -- admin@example.com admin)
 MEMBER=$(task kc:token -- member@example.com member)
 
-curl -H "Authorization: Bearer $MEMBER" localhost:8000/api/v1/users/me/     # 200
-curl -H "Authorization: Bearer $MEMBER" localhost:8000/api/v1/users/        # 403 (admin only)
-curl -H "Authorization: Bearer $ADMIN"  localhost:8000/api/v1/users/        # 200
+curl -H "Authorization: Bearer $MEMBER" localhost:8001/api/v1/users/me/     # 200
+curl -H "Authorization: Bearer $MEMBER" localhost:8001/api/v1/users/        # 403 (admin only)
+curl -H "Authorization: Bearer $ADMIN"  localhost:8001/api/v1/users/        # 200
 ```
 
 Local development also supports a **dev bypass** (enabled in `local`/`test`
