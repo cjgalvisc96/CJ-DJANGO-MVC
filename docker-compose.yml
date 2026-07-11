@@ -105,6 +105,18 @@ services:
       retries: 20
       start_period: 15s
 
+  # Observability backend ("reports"): Grafana LGTM all-in-one — OTLP receiver,
+  # Tempo (traces), Loki (logs), Prometheus (metrics), Grafana dashboards.
+  # Part of the default stack; the app exports to it (OTEL_ENABLE in .env).
+  lgtm:
+    image: grafana/otel-lgtm:latest
+    container_name: cj-django-mvc-lgtm
+    ports:
+      - "${GRAFANA_PORT:-3001}:3000" # Grafana UI
+      - "${OTLP_PORT:-4319}:4318" # OTLP HTTP receiver
+    networks:
+      - django-mvc-net
+
 networks:
   django-mvc-net:
     name: django-mvc-net

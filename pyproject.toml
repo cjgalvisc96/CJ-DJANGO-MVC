@@ -20,6 +20,16 @@ dependencies = [
     "mangum>=0.18",             # ASGI -> AWS Lambda adapter (API handler)
     "django-cors-headers>=4.4", # CORS for browser frontends
     "drf-spectacular>=0.27",    # OpenAPI schema + Swagger UI
+    # OpenTelemetry (traces + metrics + logs; no-op unless OTEL_ENABLE=true).
+    # In main deps (not a group) so the prod Lambda image can emit telemetry.
+    "opentelemetry-sdk>=1.27",
+    "opentelemetry-exporter-otlp-proto-http>=1.27",
+    "opentelemetry-instrumentation-django>=0.48b0",
+    "opentelemetry-instrumentation-asgi>=0.48b0",  # Django runs under ASGI
+    "opentelemetry-instrumentation-psycopg>=0.48b0",
+    "opentelemetry-instrumentation-redis>=0.48b0",
+    "opentelemetry-instrumentation-httpx>=0.48b0",
+    "opentelemetry-instrumentation-logging>=0.48b0",
 ]
 
 [dependency-groups]
@@ -56,7 +66,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["apps", "config"]
+packages = ["apps", "config", "telemetry"]
 
 # --------------------------------------------------------------------------- #
 # Ruff
@@ -64,7 +74,7 @@ packages = ["apps", "config"]
 [tool.ruff]
 line-length = 100
 target-version = "py313"
-src = ["apps", "config"]
+src = ["apps", "config", "telemetry"]
 extend-exclude = ["*/migrations/*"]
 
 [tool.ruff.lint]
@@ -72,7 +82,7 @@ select = ["E", "F", "I", "N", "UP", "B", "C4", "SIM", "RUF", "DJ"]
 ignore = []
 
 [tool.ruff.lint.isort]
-known-first-party = ["apps", "config"]
+known-first-party = ["apps", "config", "telemetry"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S101"]
@@ -96,7 +106,7 @@ no_implicit_optional = true
 exclude = ['migrations/', '/tests/', 'conftest\.py']
 
 [[tool.mypy.overrides]]
-module = ["adrf.*", "environ.*", "factory.*", "corsheaders.*", "drf_spectacular.*"]
+module = ["adrf.*", "environ.*", "factory.*", "corsheaders.*", "drf_spectacular.*", "opentelemetry.*"]
 ignore_missing_imports = true
 
 [tool.django-stubs]

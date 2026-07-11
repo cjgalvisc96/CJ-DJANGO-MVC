@@ -8,6 +8,8 @@ with the infra/quality practices of the `CJ-PY-MODULAR-MONOLITHIC` reference.
 - **Redis** cache (namespace-aware async wrapper + read-through `cached()` helper).
 - **PostgreSQL** persistence via Django's async ORM (`aget`/`acreate`/`asave`).
 - Served over **ASGI** (uvicorn); fully `async`/`await` end-to-end.
+- **OpenTelemetry** traces + metrics + logs (`telemetry/`), with Grafana reports
+  at **http://localhost:3001** when the stack is up (`OTEL_ENABLE`-gated).
 
 ## Architecture
 

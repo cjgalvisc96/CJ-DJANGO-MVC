@@ -14,6 +14,12 @@ from typing import Any
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.production")
 
+from telemetry import setup_telemetry
+
+# Before Django starts, so instrumentation patches the request path
+# (no-op unless OTEL_ENABLE=true).
+setup_telemetry()
+
 
 def _handler() -> Any:  # lazy so Django is configured once per cold start
     from mangum import Mangum

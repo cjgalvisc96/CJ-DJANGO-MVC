@@ -37,5 +37,6 @@ nav:
   - Caching: caching.md
   - Middleware: middleware.md
   - Testing: testing.md
+  - Telemetry: telemetry.md
   - Infrastructure: infrastructure.md
   - CI/CD: cicd.md

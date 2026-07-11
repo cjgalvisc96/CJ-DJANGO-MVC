@@ -14,6 +14,7 @@ with the tooling and infrastructure practices of a production DDD reference.
 | Cache          | **Redis** — namespace-aware async wrapper + read-through `cached()`    |
 | Edge           | Async rate-limit + request-size middleware, `/health`, JSON logging   |
 | Quality        | ruff · mypy (django-stubs) · import-linter · pytest (≥97% coverage)   |
+| Telemetry      | **OpenTelemetry** traces/metrics/logs → Grafana LGTM (`telemetry/`)   |
 | Local infra    | docker-compose: Postgres + Redis + Keycloak (seeded realm) + app      |
 | Cloud infra    | **Serverless AWS** via Terraform + Terragrunt (Lambda, Aurora SLv2…)  |
 

@@ -35,7 +35,7 @@ tasks:
   check:types:
     desc: mypy (django-stubs)
     cmds:
-      - uv run mypy apps config
+      - uv run mypy apps config telemetry
 
   check:architecture:
     desc: import-linter boundary contracts
@@ -117,7 +117,7 @@ tasks:
 
   # --- docker ------------------------------------------------------------ #
   docker:up:
-    desc: Bring up the full stack (postgres, redis, keycloak, app), then tail the API logs
+    desc: Bring up the full stack (postgres, redis, keycloak, app, lgtm telemetry), then tail the API logs
     cmds:
       - docker compose up -d --build
       - docker compose logs -f app
@@ -235,7 +235,7 @@ tasks:
   bandit:
     desc: Python source security analysis (SAST)
     cmds:
-      - uv run bandit -c pyproject.toml -q -r apps config
+      - uv run bandit -c pyproject.toml -q -r apps config telemetry
 
   # --- housekeeping ------------------------------------------------------ #
   remove:cache:
