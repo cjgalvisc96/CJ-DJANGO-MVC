@@ -3,6 +3,7 @@ name: cj-django-mvc
 services:
   postgres:
     image: postgres:16
+    container_name: cj-django-mvc-postgres
     environment:
       POSTGRES_DB: ${DB_NAME:-cj_django}
       POSTGRES_USER: ${DB_USER:-cj_django}
@@ -21,8 +22,12 @@ services:
 
   redis:
     image: redis:7
+    container_name: cj-django-mvc-redis
     ports:
       - "${REDIS_PORT:-6380}:6379"
+    volumes:
+      # Named volume for the image's VOLUME /data, otherwise Docker creates an anonymous (hash) one.
+      - redisdata:/data
     networks:
       - django-mvc-net
     healthcheck:
@@ -33,6 +38,7 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
+    container_name: cj-django-mvc-keycloak
     command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
@@ -56,6 +62,7 @@ services:
     build:
       context: .
       target: dev
+    container_name: cj-django-mvc-app
     command: >
       sh -c "python manage.py migrate --noinput &&
              python manage.py seed_demo &&
@@ -83,6 +90,7 @@ services:
   # Target it with: task terragrunt:plan ENV=local
   floci:
     image: floci/floci:latest
+    container_name: cj-django-mvc-floci
     profiles: ["infra"] # start on demand: docker compose --profile infra up -d floci
     environment:
       FLOCI_HOSTNAME: floci
@@ -104,3 +112,4 @@ networks:
 
 volumes:
   pgdata:
+  redisdata:
