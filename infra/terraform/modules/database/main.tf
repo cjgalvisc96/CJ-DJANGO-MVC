@@ -40,7 +40,17 @@ variable "max_capacity" {
 
 variable "deletion_protection" {
   type    = bool
-  default = false
+  default = true
+}
+
+variable "backup_retention_period" {
+  type    = number
+  default = 7
+}
+
+variable "kms_key_arn" {
+  type        = string
+  description = "CMK ARN for cluster storage encryption."
 }
 
 resource "aws_db_subnet_group" "this" {
@@ -62,6 +72,8 @@ resource "aws_rds_cluster" "this" {
   db_subnet_group_name        = aws_db_subnet_group.this.name
   vpc_security_group_ids      = [var.security_group_id]
   storage_encrypted           = true
+  kms_key_id                  = var.kms_key_arn
+  backup_retention_period     = var.backup_retention_period
   deletion_protection         = var.deletion_protection
   skip_final_snapshot         = true
 
@@ -72,12 +84,14 @@ resource "aws_rds_cluster" "this" {
 }
 
 resource "aws_rds_cluster_instance" "this" {
-  identifier          = "${var.name_prefix}-aurora-1"
-  cluster_identifier  = aws_rds_cluster.this.id
-  instance_class      = "db.serverless"
-  engine              = aws_rds_cluster.this.engine
-  engine_version      = aws_rds_cluster.this.engine_version
-  publicly_accessible = false
+  identifier                      = "${var.name_prefix}-aurora-1"
+  cluster_identifier              = aws_rds_cluster.this.id
+  instance_class                  = "db.serverless"
+  engine                          = aws_rds_cluster.this.engine
+  engine_version                  = aws_rds_cluster.this.engine_version
+  publicly_accessible             = false
+  performance_insights_enabled    = true
+  performance_insights_kms_key_id = var.kms_key_arn
 }
 
 output "cluster_endpoint" {

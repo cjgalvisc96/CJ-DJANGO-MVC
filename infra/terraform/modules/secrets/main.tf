@@ -25,6 +25,11 @@ variable "keycloak_client_id" {
   default = "cj-django-api"
 }
 
+variable "kms_key_arn" {
+  type        = string
+  description = "CMK ARN for the app secret."
+}
+
 resource "random_password" "django_secret_key" {
   length  = 64
   special = false
@@ -35,6 +40,7 @@ resource "random_password" "django_secret_key" {
 resource "aws_secretsmanager_secret" "app" {
   name                    = "${var.name_prefix}-app"
   recovery_window_in_days = 7
+  kms_key_id              = var.kms_key_arn
 }
 
 resource "aws_secretsmanager_secret_version" "app" {

@@ -6,3 +6,7 @@ include "envcommon" {
   path           = "${dirname(find_in_parent_folders("root.hcl"))}/_envcommon/database.hcl"
   merge_strategy = "deep"
 }
+
+inputs = {
+  deletion_protection = false
+}

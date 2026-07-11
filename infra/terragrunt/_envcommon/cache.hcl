@@ -13,6 +13,9 @@ dependency "network" {
   mock_outputs_allowed_terraform_commands = ["validate", "plan", "init"]
 }
 
+# The cache unit needs the network up first (subnets + SG); no KMS dependency
+# (ElastiCache Serverless is encrypted with an AWS-owned key by default).
+
 inputs = {
   private_subnet_ids  = dependency.network.outputs.private_subnet_ids
   security_group_id   = dependency.network.outputs.cache_security_group_id

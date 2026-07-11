@@ -14,10 +14,18 @@ dependency "network" {
   mock_outputs_allowed_terraform_commands = ["validate", "plan", "init"]
 }
 
+dependency "kms" {
+  config_path = "../kms"
+  mock_outputs = {
+    key_arn = "arn:aws:kms:us-east-1:000000000000:key/mock"
+  }
+  mock_outputs_allowed_terraform_commands = ["validate", "plan", "init"]
+}
+
 inputs = {
-  private_subnet_ids  = dependency.network.outputs.private_subnet_ids
-  security_group_id   = dependency.network.outputs.database_security_group_id
-  min_capacity        = 0.5
-  max_capacity        = 2
-  deletion_protection = false
+  private_subnet_ids = dependency.network.outputs.private_subnet_ids
+  security_group_id  = dependency.network.outputs.database_security_group_id
+  kms_key_arn        = dependency.kms.outputs.key_arn
+  min_capacity       = 0.5
+  max_capacity       = 2
 }

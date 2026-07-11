@@ -20,3 +20,13 @@ variable "single_nat_gateway" {
   description = "Use one shared NAT gateway (cost-optimized). Set false for one-per-AZ HA."
   default     = true
 }
+
+variable "kms_key_arn" {
+  type        = string
+  description = "CMK ARN used to encrypt VPC flow-log group."
+}
+
+variable "flow_log_retention_days" {
+  type    = number
+  default = 14
+}

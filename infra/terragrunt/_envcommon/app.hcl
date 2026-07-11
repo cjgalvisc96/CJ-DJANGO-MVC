@@ -49,8 +49,17 @@ dependency "ecr" {
   mock_outputs_allowed_terraform_commands = ["validate", "plan", "init"]
 }
 
+dependency "kms" {
+  config_path = "../kms"
+  mock_outputs = {
+    key_arn = "arn:aws:kms:us-east-1:000000000000:key/mock"
+  }
+  mock_outputs_allowed_terraform_commands = ["validate", "plan", "init"]
+}
+
 inputs = {
   image_uri                = "${dependency.ecr.outputs.repository_url}:latest"
+  kms_key_arn              = dependency.kms.outputs.key_arn
   private_subnet_ids       = dependency.network.outputs.private_subnet_ids
   lambda_security_group_id = dependency.network.outputs.lambda_security_group_id
   db_endpoint              = dependency.database.outputs.cluster_endpoint

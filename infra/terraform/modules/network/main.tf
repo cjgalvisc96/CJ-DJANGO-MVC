@@ -20,12 +20,14 @@ resource "aws_internet_gateway" "this" {
   tags   = { Name = "${var.name_prefix}-igw" }
 }
 
+# Public subnets host only the NAT gateway (which has its own EIP), so instances
+# never need an auto-assigned public IP.
 resource "aws_subnet" "public" {
   count                   = var.az_count
   vpc_id                  = aws_vpc.this.id
   cidr_block              = cidrsubnet(var.cidr_block, 8, count.index)
   availability_zone       = local.azs[count.index]
-  map_public_ip_on_launch = true
+  map_public_ip_on_launch = false
   tags                    = { Name = "${var.name_prefix}-public-${local.azs[count.index]}" }
 }
 
@@ -101,14 +103,41 @@ resource "aws_security_group" "lambda" {
   name_prefix = "${var.name_prefix}-lambda-"
   vpc_id      = aws_vpc.this.id
   description = "App Lambda egress"
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
   lifecycle { create_before_destroy = true }
   tags = { Name = "${var.name_prefix}-lambda-sg" }
+}
+
+# HTTPS to the internet (via NAT) for AWS service APIs and the external Keycloak.
+# Egress to 0.0.0.0/0 is required for outbound HTTPS and cannot be narrowed.
+#trivy:ignore:AWS-0104
+resource "aws_security_group_rule" "lambda_https_egress" {
+  security_group_id = aws_security_group.lambda.id
+  type              = "egress"
+  from_port         = 443
+  to_port           = 443
+  protocol          = "tcp"
+  cidr_blocks       = ["0.0.0.0/0"]
+  description       = "HTTPS to AWS APIs and external Keycloak"
+}
+
+resource "aws_security_group_rule" "lambda_db_egress" {
+  security_group_id = aws_security_group.lambda.id
+  type              = "egress"
+  from_port         = 5432
+  to_port           = 5432
+  protocol          = "tcp"
+  cidr_blocks       = [aws_vpc.this.cidr_block]
+  description       = "PostgreSQL to Aurora within the VPC"
+}
+
+resource "aws_security_group_rule" "lambda_cache_egress" {
+  security_group_id = aws_security_group.lambda.id
+  type              = "egress"
+  from_port         = 6379
+  to_port           = 6379
+  protocol          = "tcp"
+  cidr_blocks       = [aws_vpc.this.cidr_block]
+  description       = "Redis to ElastiCache within the VPC"
 }
 
 resource "aws_security_group" "database" {
@@ -116,6 +145,7 @@ resource "aws_security_group" "database" {
   vpc_id      = aws_vpc.this.id
   description = "Aurora access from the app Lambda only"
   ingress {
+    description     = "PostgreSQL from the app Lambda"
     from_port       = 5432
     to_port         = 5432
     protocol        = "tcp"
@@ -130,6 +160,7 @@ resource "aws_security_group" "cache" {
   vpc_id      = aws_vpc.this.id
   description = "Redis access from the app Lambda only"
   ingress {
+    description     = "Redis from the app Lambda"
     from_port       = 6379
     to_port         = 6379
     protocol        = "tcp"
@@ -137,4 +168,51 @@ resource "aws_security_group" "cache" {
   }
   lifecycle { create_before_destroy = true }
   tags = { Name = "${var.name_prefix}-cache-sg" }
+}
+
+# --- VPC flow logs (encrypted CloudWatch group) ----------------------------- #
+resource "aws_cloudwatch_log_group" "flow" {
+  name              = "/vpc/${var.name_prefix}/flow-logs"
+  retention_in_days = var.flow_log_retention_days
+  kms_key_id        = var.kms_key_arn
+}
+
+data "aws_iam_policy_document" "flow_assume" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "Service"
+      identifiers = ["vpc-flow-logs.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "flow" {
+  name_prefix        = "${var.name_prefix}-flow-"
+  assume_role_policy = data.aws_iam_policy_document.flow_assume.json
+}
+
+data "aws_iam_policy_document" "flow" {
+  statement {
+    actions = [
+      "logs:CreateLogStream",
+      "logs:PutLogEvents",
+      "logs:DescribeLogGroups",
+      "logs:DescribeLogStreams",
+    ]
+    resources = ["${aws_cloudwatch_log_group.flow.arn}:*"]
+  }
+}
+
+resource "aws_iam_role_policy" "flow" {
+  name_prefix = "${var.name_prefix}-flow-"
+  role        = aws_iam_role.flow.id
+  policy      = data.aws_iam_policy_document.flow.json
+}
+
+resource "aws_flow_log" "this" {
+  iam_role_arn    = aws_iam_role.flow.arn
+  log_destination = aws_cloudwatch_log_group.flow.arn
+  traffic_type    = "ALL"
+  vpc_id          = aws_vpc.this.id
 }

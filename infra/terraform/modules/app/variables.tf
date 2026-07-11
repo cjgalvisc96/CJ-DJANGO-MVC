@@ -31,6 +31,11 @@ variable "app_secret_arn" {
   type = string
 }
 
+variable "kms_key_arn" {
+  type        = string
+  description = "CMK ARN for encrypting CloudWatch log groups."
+}
+
 variable "cache_address" {
   type = string
 }
