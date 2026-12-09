@@ -15,15 +15,20 @@ Redis cache, and a serverless AWS deployment.
 - Roles come from the **verified Keycloak token** (`request.auth`), gated by
   `HasRole` / `HasAnyRole`.
 
-Details: `.claude/rules/{architecture,coding-style,testing}.md`.
-Personas: `.agents/`. How-to: `.claude/skills/add-endpoint/`.
+## Harness
+
+- Rules (always on): `.claude/rules/{architecture,coding-style,testing}.md`.
+- Skills (procedures): `.claude/skills/add-endpoint/`, `.claude/skills/add-app/`.
+- Pre-merge gate (mirrors CI): `/quality-gate` → `.claude/commands/quality-gate.md`.
+- Roles: `.agents/<role>/role.md` (lead, developer, architect, tester, devops, sre) —
+  see `.agents/README.md`; overview in `.claude/README.md`.
 
 ## Commands (Taskfile)
 
 ```bash
-task docker:up          # postgres + redis + keycloak + app
+task docker:up          # postgres + redis + keycloak + app + grafana lgtm
 task run                # uvicorn (host)
-task check:all          # ruff + mypy + import-linter
+task check:all          # ruff + mypy + import-linter + bandit
 task test:coverage      # pytest (parallel+random), ≥97%
 task trivy              # security scan
 task terragrunt:plan ENV=local   # infra vs floci (task floci:up first)

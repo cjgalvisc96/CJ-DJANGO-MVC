@@ -1,20 +1,48 @@
 ---
-description: Run the full local quality gate (lint, types, architecture, tests+coverage, security)
+description: Run the full local quality gate (lint, types, architecture, SAST, tests+coverage, security) — mirrors CI
 ---
 
-Run every gate and report pass/fail for each. Stop and surface the first failure
-with its output; don't mark the work done unless all are green.
+Run every gate and report pass/fail for each. Stop and surface the first failure with its output;
+don't mark the work done unless all are green. These are the same Taskfile targets CI runs, so a
+green local gate means a green CI.
+
+## Run
 
 ```bash
-task check:all        # ruff (lint+format), mypy (django-stubs), import-linter
+task check:all        # ruff (lint+format), mypy (django-stubs), import-linter, bandit
 task test:coverage    # pytest (parallel + randomized), coverage ≥97%
-task trivy            # vulnerabilities / secrets / misconfig
+task trivy            # dependency CVEs / secrets / Dockerfile misconfig
 ```
 
 If infrastructure under `infra/` changed, also:
 
 ```bash
-task terragrunt:fmt
-task terragrunt:trivy
-task terragrunt:plan ENV=local   # requires `task floci:up`
+task terragrunt:fmt     # then confirm `git diff` shows no formatting changes left
+task terragrunt:trivy   # IaC misconfig (HIGH/CRITICAL)
+task terragrunt:plan ENV=local   # optional; requires `task floci:up`
 ```
+
+If `docs/` or `mkdocs.yml` changed: `task docs:build` (strict).
+
+## What each step maps to in CI
+
+| Local | CI job | Checks |
+|-------|--------|--------|
+| `task check:all` | `ci.yml` → quality | ruff lint + format check, mypy, import-linter contracts, bandit SAST |
+| `task test:coverage` | `ci.yml` → test | pytest against Postgres + Redis service containers (`USE_POSTGRES_TEST=1`), `fail_under = 97` |
+| `task trivy` | `ci.yml` → trivy | Trivy fs scan (vuln, secret, misconfig; HIGH/CRITICAL, unfixed ignored; `infra/` skipped) |
+| `task terragrunt:trivy` | `cd.yml` → trivy | Trivy IaC scan of `infra/` (runs on `infra/**` changes) |
+
+Locally `task test:coverage` uses in-memory SQLite. For Postgres parity with CI, run it with
+`USE_POSTGRES_TEST=1 POSTGRES_PORT=5433` while `task docker:up` is running.
+
+## If it fails
+
+- **Lint/format** → `task fix:linter`, then re-run. Don't relax ruff config.
+- **Types** → fix the annotations; don't add blanket `type: ignore` or loosen `[tool.mypy]`.
+- **Architecture contract** → the violation is a real boundary break. Fix the imports (move shared
+  code to `apps.common`); changing a contract is the Architect's decision.
+- **Bandit / Trivy** → fix the finding; suppress only with a justified, narrowly scoped exception.
+- **Coverage** → add the missing tests; never lower `fail_under`.
+
+Do not merge on a red gate.
