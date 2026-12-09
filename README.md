@@ -58,6 +58,16 @@ settings): send `X-Dev-Sub` / `X-Dev-Roles` headers instead of a JWT.
 Interactive API docs (OpenAPI/Swagger): **http://localhost:8001/api/docs/**
 (schema at `/api/schema/`).
 
+## Screenshots
+
+| Swagger UI | RBAC: member gets 403 on an admin-only route |
+|---|---|
+| ![Swagger UI](docs/assets/screenshots/01-swagger-overview.png) | ![403 for member](docs/assets/screenshots/03-member-list-users-403.png) |
+| **Django admin (Keycloak-synced users)** | **Grafana: traces** |
+| ![Django admin](docs/assets/screenshots/07-django-admin-users.png) | ![Grafana traces](docs/assets/screenshots/09-grafana-traces.png) |
+
+More in [docs/screenshots.md](docs/screenshots.md).
+
 ## Quality gates
 
 ```bash
