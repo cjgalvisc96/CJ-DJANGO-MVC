@@ -6,7 +6,7 @@ description: Add a new feature app (bounded module) to the modular monolith — 
 # Add a feature app
 
 A feature app is a peer of `apps/users`: it owns its models, services, selectors, and APIs, and
-shares code with other apps **only** through `apps/common`. Follow `.claude/rules/architecture.md`.
+shares code with other apps **only** through `apps/common`. Follow `.harness/rules/architecture.md`.
 
 ## When NOT to use this
 

@@ -20,7 +20,7 @@ a change.
 ## Inputs
 
 - The user request and its acceptance criteria.
-- `CLAUDE.md`, the `.claude/rules/`, and the MkDocs site under `docs/` (`task docs:serve`).
+- `CLAUDE.md`, the `.harness/rules/`, and the MkDocs site under `docs/` (`task docs:serve`).
 - Status reports and hand-offs from the other roles.
 
 ## Outputs

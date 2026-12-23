@@ -31,7 +31,7 @@ gate without loosening it.
 ## Inputs
 
 - A task from the Lead with acceptance criteria.
-- `.claude/rules/` and `.claude/skills/` (`add-endpoint`, `add-app`).
+- `.harness/rules/` and `.harness/skills/` (`add-endpoint`, `add-app`).
 
 ## Outputs
 
@@ -52,4 +52,4 @@ gate without loosening it.
 - New settings, env vars, compose services, or infra → DevOps.
 - Logging/metrics/health changes → SRE.
 
-See `.claude/rules/coding-style.md`.
+See `.harness/rules/coding-style.md`.

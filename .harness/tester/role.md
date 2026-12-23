@@ -26,7 +26,7 @@ task test:coverage   # enforce ≥97% (fail_under = 97)
 ## Inputs
 
 - Implementation from the Developer and acceptance criteria from the Lead.
-- `.claude/rules/testing.md` and `docs/testing.md`.
+- `.harness/rules/testing.md` and `docs/testing.md`.
 
 ## Outputs
 
@@ -42,4 +42,4 @@ task test:coverage   # enforce ≥97% (fail_under = 97)
 - Rewrite production code to fit a test — defects go back to the Developer; boundary questions go
   to the Architect.
 
-See `.claude/rules/testing.md`.
+See `.harness/rules/testing.md`.

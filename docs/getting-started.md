@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Python 3.13+ (tested on 3.14), [uv](https://docs.astral.sh/uv/),
+- Python 3.15+, [uv](https://docs.astral.sh/uv/),
   [go-task](https://taskfile.dev/), Docker.
 
 ## Bootstrap

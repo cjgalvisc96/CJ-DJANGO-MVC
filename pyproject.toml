@@ -3,7 +3,7 @@ name = "cj-django-mvc"
 version = "0.1.0"
 description = "Async Django modular-monolith (HackSoft Styleguide) with Keycloak RBAC and Redis cache"
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.15"
 authors = [{ name = "Cristian Galvis", email = "cjgalvisc@unal.edu.co" }]
 dependencies = [
     "django>=5.2",
@@ -74,7 +74,7 @@ packages = ["apps", "config", "telemetry"]
 # --------------------------------------------------------------------------- #
 [tool.ruff]
 line-length = 100
-target-version = "py313"
+target-version = "py315"
 src = ["apps", "config", "telemetry"]
 extend-exclude = ["*/migrations/*"]
 
@@ -92,7 +92,7 @@ known-first-party = ["apps", "config", "telemetry"]
 # mypy + django-stubs
 # --------------------------------------------------------------------------- #
 [tool.mypy]
-python_version = "3.13"
+python_version = "3.15"
 plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
 # Pragmatic (not --strict): several core deps (adrf, factory_boy, python-jose)
 # ship no type stubs, so full strict mode is mostly subclass-of-Any noise.

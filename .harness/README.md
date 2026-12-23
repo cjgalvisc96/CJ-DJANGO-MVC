@@ -5,6 +5,23 @@ Work on this repo is split across a small team of role-specialized agents, coord
 outputs, and — importantly — its **boundaries** (what it must not do) and **hand-offs** (who owns
 what it must not do).
 
+## Layout
+
+Everything an AI coding agent needs to work on this project lives in this folder, whichever
+model or tool drives it:
+
+```
+.harness/
+├── <role>/role.md   # the team: architect, developer, devops, lead, sre, tester
+├── rules/           # always-on constraints: architecture, coding-style, testing
+├── skills/          # step-by-step procedures: add-app, add-endpoint
+└── commands/        # runnable workflows: quality-gate
+```
+
+Tool-specific folders only **link** here. `AGENTS.md` at the project root is the entry point
+most tools read; `CLAUDE.md` and `.claude/{commands,rules,skills}` are symlinks into this
+folder. To support another tool, add a link — do not copy the content.
+
 ## The team
 
 | Role | File | Owns |
@@ -28,7 +45,7 @@ what it must not do).
 4. **The Tester gates correctness.** No change merges without tests and `task test:coverage` ≥ 97%.
 5. **DevOps and SRE own the runtime.** Stack, CI/CD, and IaC are DevOps; health, telemetry, and
    failure modes are SRE.
-6. **Done = `/quality-gate` green** (`.claude/commands/quality-gate.md`), which mirrors CI.
+6. **Done = `/quality-gate` green** (`.harness/commands/quality-gate.md`), which mirrors CI.
 
 ## Shared conventions every role enforces
 
@@ -42,4 +59,26 @@ what it must not do).
 - **Cost-bounded serverless infra** — mandatory `Service`/`Environment` tags, $250/mo guardrail.
 - **KISS / YAGNI** — overengineering is a defect.
 
-The concrete rules, skills, and gate live under [`.claude/`](../.claude/README.md).
+The concrete rules, skills, and gate live under [`rules/`](rules/), [`skills/`](skills/) and
+[`commands/`](commands/).
+
+## Rules, skills and commands
+
+### How it is used
+
+- **Rules** are always-on constraints. Before writing or changing code, read
+  `rules/architecture.md`, `rules/coding-style.md`, and `rules/testing.md` and treat them as
+  non-negotiable. They mirror what is machine-checked: import-linter contracts
+  (`task check:architecture`), ruff/mypy/bandit (`task check:all`), and `fail_under = 97`
+  (`task test:coverage`).
+- **Skills** are step-by-step procedures for recurring structural tasks — adding an endpoint to an
+  existing app, or adding a new feature app. They keep new code shaped like `apps/users`.
+- **Commands** are runnable workflows. `/quality-gate` is the pre-merge check; it calls the same
+  tasks as `.github/workflows/ci.yml` (and `cd.yml` for `infra/` changes), so green locally means
+  green in CI.
+
+### Source of truth
+
+The code and its config win: `pyproject.toml` (contracts, coverage, tool config), `Taskfile.yml`,
+`.github/workflows/`, and `config/settings/`. The narrative lives in the MkDocs site under `docs/`
+(`task docs:serve`). If this folder disagrees with them, update this folder.

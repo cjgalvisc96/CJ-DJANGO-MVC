@@ -3,7 +3,7 @@
 # --------------------------------------------------------------------------- #
 # base — Python + uv
 # --------------------------------------------------------------------------- #
-FROM python:3.14-slim AS base
+FROM python:3.15.0-slim AS base
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     UV_PROJECT_ENVIRONMENT=/opt/venv \
@@ -66,7 +66,7 @@ CMD ["gunicorn", "config.asgi:application", \
 #   config.awslambda.migrate  -> one-off `manage.py migrate`
 # The Lambda function's image command selects the handler.
 # --------------------------------------------------------------------------- #
-FROM public.ecr.aws/lambda/python:3.13 AS lambda
+FROM public.ecr.aws/lambda/python:3.15 AS lambda
 ENV DJANGO_SETTINGS_MODULE=config.settings.production
 WORKDIR ${LAMBDA_TASK_ROOT}
 COPY pyproject.toml README.md ./

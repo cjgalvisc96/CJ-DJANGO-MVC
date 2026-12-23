@@ -126,10 +126,11 @@ infrastructure ([infra/README.md](infra/README.md)), and CI/CD.
 
 ## AI harness (Claude Code + agents)
 
-- [`CLAUDE.md`](CLAUDE.md) — entry point: golden rules, commands, gotchas.
-- [`.claude/`](.claude/README.md) — always-on rules (architecture, coding style, testing), skills
+- [`AGENTS.md`](AGENTS.md) — entry point: golden rules, commands, gotchas (`CLAUDE.md` links to it).
+- [`.harness/`](.harness/README.md) — all agent guidance, for any model or tool; `.claude/` only
+  links here. Always-on rules (architecture, coding style, testing), skills
   (`add-endpoint`, `add-app`), and the `/quality-gate` command that mirrors CI.
-- [`.agents/`](.agents/README.md) — role charters (Lead, Developer, Architect, Tester, DevOps,
+- [`.harness/<role>/role.md`](.harness/README.md) — role charters (Lead, Developer, Architect, Tester, DevOps,
   SRE) with responsibilities, boundaries, and hand-offs.
 
 ## Layout
@@ -146,6 +147,6 @@ docs/          MkDocs site
 
 ## Requirements
 
-Python 3.13+ (tested on 3.14), Docker, [uv](https://docs.astral.sh/uv/),
+Python 3.15+, Docker, [uv](https://docs.astral.sh/uv/),
 [go-task](https://taskfile.dev/). For infra work: Terraform, Terragrunt, Trivy (and Infracost
 optionally).

@@ -29,7 +29,7 @@ the **import-linter contracts** and decides when a structural change is sound.
 ## Inputs
 
 - Proposed changes from the Developer and tasks from the Lead.
-- `.claude/rules/architecture.md` and `docs/architecture.md`.
+- `.harness/rules/architecture.md` and `docs/architecture.md`.
 
 ## Outputs
 
@@ -50,4 +50,4 @@ the **import-linter contracts** and decides when a structural change is sound.
 - Implementation of an approved design → Developer.
 - New contract needs test coverage or fixtures → Tester.
 
-See `.claude/rules/architecture.md`.
+See `.harness/rules/architecture.md`.

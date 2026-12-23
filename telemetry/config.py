@@ -16,7 +16,7 @@ class TelemetryConfig:
     exporter: str  # "otlp" | "console"
 
     @classmethod
-    def from_env(cls) -> "TelemetryConfig":
+    def from_env(cls) -> TelemetryConfig:
         return cls(
             enabled=os.environ.get("OTEL_ENABLE", "").strip().lower() in _TRUTHY,
             service_name=os.environ.get("OTEL_SERVICE_NAME", "cj-django-api"),
