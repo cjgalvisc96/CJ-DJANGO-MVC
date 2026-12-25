@@ -8,4 +8,5 @@ class KeycloakClaims:
     sub: str
     email: str
     username: str
+    email_verified: bool = False
     roles: frozenset[str] = field(default_factory=frozenset)

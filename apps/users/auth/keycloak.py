@@ -42,7 +42,11 @@ class KeycloakAuthentication(BaseAuthentication):
             email=claims.email,
             username=claims.username,
             roles=sorted(claims.roles),
+            email_verified=claims.email_verified,
         )
+        # A valid token is not enough: the local account can be disabled or deleted.
+        if not user.is_active or user.is_deleted:
+            raise exceptions.AuthenticationFailed("User account is disabled.")
         return user, claims
 
     def authenticate_header(self, request: Request) -> str:
@@ -73,6 +77,7 @@ class KeycloakAuthentication(BaseAuthentication):
             sub=sub,
             email=email,
             username=email.split("@")[0],
+            email_verified=True,
             roles=frozenset(r.strip() for r in roles.split(",") if r.strip()),
         )
 
@@ -138,6 +143,7 @@ class KeycloakAuthentication(BaseAuthentication):
             sub=sub,
             email=payload.get("email", ""),
             username=payload.get("preferred_username", ""),
+            email_verified=payload.get("email_verified") is True,
             roles=frozenset(roles),
         )
 

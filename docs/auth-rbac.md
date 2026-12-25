@@ -9,10 +9,14 @@ role-based, reading roles from the verified token.
 2. `KeycloakAuthentication` (`apps/users/auth/keycloak.py`) fetches the realm
    **JWKS** (cached in Redis under the `auth` namespace) and verifies the token
    (RS256, issuer, audience/`azp`, expiry).
-3. Claims → `KeycloakClaims(sub, email, username, roles)`. Roles come from
+3. Claims → `KeycloakClaims(sub, email, username, email_verified, roles)`. Roles come from
    `realm_access.roles` (+ `resource_access.<client>.roles`).
 4. `user_sync_from_claims` get-or-creates the local `User` (mirror keyed by
    `keycloak_id`), linking a pre-existing/seeded row by email on first login.
+   Only a **verified** email (`email_verified` claim) is linked or stored: with an unverified
+   one, an address that already belongs to a user returns **401**, and a new user gets the
+   placeholder `<sub>@keycloak.local` until they verify it.
+   A user who is deactivated (`is_active`) or soft-deleted gets a **401** despite a valid token.
 5. The authenticator returns `(user, claims)`, so `request.auth.roles` is
    available to permissions.
 

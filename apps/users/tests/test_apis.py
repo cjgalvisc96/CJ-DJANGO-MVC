@@ -7,7 +7,8 @@ Test settings enable ``KEYCLOAK['DEV_BYPASS']`` so requests authenticate via
 import pytest
 from django.test import AsyncClient
 
-from apps.users.services import user_create
+from apps.users.models import User
+from apps.users.services import user_create, user_update
 
 MEMBER = {"X-Dev-Sub": "kc-member", "X-Dev-Roles": "member", "X-Dev-Email": "m@example.com"}
 ADMIN = {"X-Dev-Sub": "kc-admin", "X-Dev-Roles": "admin", "X-Dev-Email": "a@example.com"}
@@ -70,3 +71,22 @@ async def test_detail_admin_found_and_missing(client: AsyncClient) -> None:
     missing = await client.get("/api/v1/users/00000000-0000-0000-0000-000000000000/", headers=ADMIN)
     assert missing.status_code == 404
     assert "message" in missing.json()
+
+
+@pytest.mark.django_db(transaction=True)
+async def test_deactivated_user_is_401_even_with_valid_credentials(client: AsyncClient) -> None:
+    user = await user_create(email="m@example.com", keycloak_id="kc-member")
+    await user_update(user=user, data={"is_active": False})
+    response = await client.get("/api/v1/users/me/", headers=MEMBER)
+    assert response.status_code == 401
+    assert response.json() == {"message": "User account is disabled.", "extra": {}}
+
+
+@pytest.mark.django_db(transaction=True)
+async def test_soft_deleted_user_is_401(client: AsyncClient) -> None:
+    user = await user_create(email="m@example.com", keycloak_id="kc-member")
+    user.soft_delete()
+    await user.asave()
+    response = await client.get("/api/v1/users/me/", headers=MEMBER)
+    assert response.status_code == 401
+    assert await User.objects.acount() == 1  # no replacement account is created

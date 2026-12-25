@@ -3,6 +3,7 @@
 from typing import Any
 
 from asgiref.sync import sync_to_async
+from rest_framework.exceptions import AuthenticationFailed
 
 from apps.common.cache import invalidate_safely
 from apps.common.services import model_update
@@ -44,15 +45,24 @@ async def user_sync_from_claims(
     email: str,
     username: str,
     roles: list[str],
+    email_verified: bool,
 ) -> User:
     """Get-or-create the local mirror of a Keycloak user and keep it in sync.
 
     Matches first on ``keycloak_id``, then (to link a pre-existing/seeded row on
     first login) on ``email``, otherwise creates a new user.
+
+    An unverified email proves nothing about who owns it, so it is never linked nor
+    stored: otherwise a user could claim someone else's address and share their account.
     """
     user = await User.objects.filter(keycloak_id=keycloak_id).afirst()
     if user is None and email:
         user = await User.objects.filter(email=email).afirst()
+        if user is not None and not email_verified:
+            raise AuthenticationFailed("Verify your email address to access this account.")
+
+    if not email_verified:
+        email = ""
 
     if user is None:
         return await user_create(

@@ -42,6 +42,7 @@ def _make_token(private_pem: str, **overrides: Any) -> str:
         "aud": "account",
         "azp": CLIENT_ID,
         "email": "user@example.com",
+        "email_verified": True,
         "preferred_username": "user",
         "realm_access": {"roles": ["member"]},
         "resource_access": {CLIENT_ID: {"roles": ["editor"]}},
@@ -66,6 +67,12 @@ def test_to_claims_merges_realm_and_resource_roles() -> None:
     assert claims.roles == frozenset({"member", "editor"})
 
 
+@pytest.mark.parametrize("claim", [{}, {"email_verified": False}, {"email_verified": "true"}])
+def test_to_claims_email_is_unverified_unless_explicitly_true(claim: dict[str, Any]) -> None:
+    claims = KeycloakAuthentication._to_claims({"sub": "s", "email": "e@x.com", **claim}, CLIENT_ID)
+    assert claims.email_verified is False
+
+
 def test_check_audience_accepts_azp() -> None:
     KeycloakAuthentication._check_audience({"aud": "account", "azp": CLIENT_ID}, CLIENT_ID)
 
@@ -88,6 +95,7 @@ async def test_verify_token_success(rsa_keys: dict[str, Any], monkeypatch) -> No
     claims = await KeycloakAuthentication()._verify_token(token)
     assert claims.sub == "kc-123"
     assert "member" in claims.roles and "editor" in claims.roles
+    assert claims.email_verified is True
 
 
 async def test_verify_token_bad_issuer(rsa_keys: dict[str, Any], monkeypatch) -> None:
