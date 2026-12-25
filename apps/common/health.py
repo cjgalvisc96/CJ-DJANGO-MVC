@@ -1,5 +1,12 @@
-"""Liveness/readiness endpoint — pings Postgres and Redis."""
+"""Health endpoint: 503 only when a dependency the service cannot work without is down.
 
+The database is required. The cache is not (reads and rate limiting fail open), so its outage is
+reported as ``degraded`` with a 200. The endpoint is public: causes go to the logs only.
+"""
+
+import asyncio
+import logging
+from collections.abc import Awaitable, Callable
 from typing import ClassVar
 
 from adrf.views import APIView
@@ -11,6 +18,10 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.common.cache import get_cache
+
+logger = logging.getLogger(__name__)
+
+HEALTH_TIMEOUT = 2  # seconds, per check
 
 
 class HealthApi(APIView):
@@ -35,17 +46,20 @@ class HealthApi(APIView):
     )
     async def get(self, request: Request) -> Response:
         checks = {
-            "database": await self._check_db(),
-            "cache": await self._check_cache(),
+            "database": await self._check("database", sync_to_async(self._ping_db)),
+            "cache": await self._check("cache", get_cache().ping),
         }
-        healthy = all(checks.values())
-        code = status.HTTP_200_OK if healthy else status.HTTP_503_SERVICE_UNAVAILABLE
-        return Response({"status": "ok" if healthy else "degraded", "checks": checks}, status=code)
+        code = status.HTTP_200_OK if checks["database"] else status.HTTP_503_SERVICE_UNAVAILABLE
+        body = {"status": "ok" if all(checks.values()) else "degraded", "checks": checks}
+        return Response(body, status=code)
 
-    async def _check_db(self) -> bool:
+    @staticmethod
+    async def _check(name: str, ping: Callable[[], Awaitable[object]]) -> bool:
         try:
-            await sync_to_async(self._ping_db, thread_sensitive=True)()
+            async with asyncio.timeout(HEALTH_TIMEOUT):
+                await ping()
         except Exception:
+            logger.exception("health.degraded", extra={"check": name})
             return False
         return True
 
@@ -53,9 +67,3 @@ class HealthApi(APIView):
     def _ping_db() -> None:
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")
-
-    async def _check_cache(self) -> bool:
-        try:
-            return await get_cache().ping()
-        except Exception:
-            return False
