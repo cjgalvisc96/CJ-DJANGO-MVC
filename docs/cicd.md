@@ -4,11 +4,20 @@
 
 Runs on every push to `main` and every PR:
 
-- **quality** — ruff (lint + format), mypy (django-stubs), import-linter contracts.
-- **test** — pytest with Postgres + Redis service containers, parallel + randomized,
-  coverage gate ≥97% (uploads `coverage.xml`).
-- **trivy** — filesystem scan for vulnerabilities, secrets, and misconfigurations
-  (HIGH/CRITICAL, unfixed ignored).
+Every gate is its own job, named after the task it runs:
+
+- **check:linter**, **check:types** — ruff (lint + format), mypy (django-stubs).
+- **check:migrations** — every model change has a migration.
+- **check:architecture** — import-linter contracts; the harness and docs name only what exists.
+- **check:sast** — bandit.
+- **check:security**, **check:image** — Trivy scans of the source tree and of the production
+  image (HIGH/CRITICAL, unfixed ignored). A finding fails the job.
+- **docs:build** — strict MkDocs build.
+- **test:coverage** — pytest with Postgres + Redis service containers, parallel + randomized,
+  coverage gate ≥97%.
+
+Actions are pinned by commit; Renovate (`renovate.json`) proposes updates once its GitHub App is
+installed on the repository.
 
 ## CD (infra) — `.github/workflows/cd.yml`
 
@@ -33,7 +42,7 @@ Runs on changes under `infra/**` (and manual dispatch with a `dev`/`prod` choice
 Everything CI does is runnable locally via the Taskfile:
 
 ```bash
-task check:all      # = quality job
-task test:coverage  # = test job
-task trivy          # = trivy job
+task check:all        # linter, types, migrations, SAST, tests + coverage, architecture
+task check:security   # Trivy: dependencies, secrets, Dockerfile
+task check:image      # Trivy: the production image
 ```

@@ -10,3 +10,14 @@ htmlcov
 .env
 staticfiles
 docs
+
+# Not needed to run the app (and infra/ holds large local Terraform providers)
+.claude
+.github
+.harness
+.import_linter_cache
+docker
+e2e
+infra
+site
+tests

@@ -17,9 +17,17 @@ Redis cache, and a serverless AWS deployment.
 
 ## Harness
 
-- Rules (always on): `.harness/rules/{architecture,coding-style,testing}.md`.
-- Skills (procedures): `.harness/skills/add-endpoint/`, `.harness/skills/add-app/`.
-- Pre-merge gate (mirrors CI): `/quality-gate` → `.harness/commands/quality-gate.md`.
+All guidance for agents lives in [`.harness/`](.harness/README.md) and applies to any model or tool:
+
+- **Rules (always apply):** [`architecture`](.harness/rules/architecture.md),
+  [`coding style`](.harness/rules/coding-style.md), [`testing`](.harness/rules/testing.md),
+  [`operations`](.harness/rules/operations.md).
+- **Procedures:** [`add a feature app`](.harness/skills/add-app/SKILL.md),
+  [`add an endpoint`](.harness/skills/add-endpoint/SKILL.md).
+- **Specialists:** [`architect`](.harness/agents/architect.md) reviews structural changes,
+  [`tester`](.harness/agents/tester.md) finds and writes missing tests.
+- **Before finishing any change:** run `task check:all`
+  ([`quality gate`](.harness/commands/quality-gate.md)).
 - Roles: `.harness/<role>/role.md` (lead, developer, architect, tester, devops, sre) —
   see `.harness/README.md`.
 
@@ -28,9 +36,9 @@ Redis cache, and a serverless AWS deployment.
 ```bash
 task docker:up          # postgres + redis + keycloak + app + grafana lgtm
 task run                # uvicorn (host)
-task check:all          # ruff + mypy + import-linter + bandit
+task check:all          # every gate: ruff, mypy, migrations, bandit, tests + coverage, import-linter
 task test:coverage      # pytest (parallel+random), ≥97%
-task trivy              # security scan
+task check:security     # trivy: CVEs, secrets, Dockerfile
 task terragrunt:plan ENV=local   # infra vs floci (task floci:up first)
 ```
 

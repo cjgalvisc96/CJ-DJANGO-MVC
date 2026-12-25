@@ -10,8 +10,9 @@ cost-bounded.
 - Keep the stack reproducible: `task docker:up` (Postgres + Redis + Keycloak + app + Grafana LGTM),
   `task docker:prune` to reset from scratch; `task floci:up` for the local AWS emulator.
 - Own `Taskfile.yml` — CI calls the same tasks developers run locally.
-- CI (`.github/workflows/ci.yml`) must stay green: quality (`task check:all`), tests + coverage
-  against Postgres/Redis service containers (`task test:coverage`), Trivy (`task trivy`).
+- CI (`.github/workflows/ci.yml`) must stay green: one job per gate of `task check:all`, tests +
+  coverage against Postgres/Redis service containers (`task test:coverage`), Trivy
+  (`task check:security`, `task check:image`).
 - CD (`.github/workflows/cd.yml`) runs on `infra/**` changes: `task terragrunt:trivy`, then
   terragrunt init + plan (only when the `AWS_DEPLOY_ROLE_ARN` repo variable is set). The Infracost
   and apply jobs are disabled (`if: false`) until explicitly enabled.

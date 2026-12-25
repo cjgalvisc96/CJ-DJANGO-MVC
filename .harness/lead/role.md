@@ -32,8 +32,8 @@ a change.
 
 ## Definition of done
 
-- `/quality-gate` is green: `task check:all` (ruff, mypy, import-linter, bandit),
-  `task test:coverage` (≥ 97%), `task trivy` — the same tasks CI runs.
+- `/quality-gate` is green: `task check:all` (ruff, mypy, migrations, bandit, tests with
+  ≥ 97% coverage, import-linter) and `task check:security` — the same tasks CI runs.
 - If `infra/` changed: `task terragrunt:fmt` and `task terragrunt:trivy` are clean (CD runs the
   Trivy IaC scan on every `infra/**` change).
 - Docs under `docs/` updated when behavior, endpoints, settings, or infra changed;

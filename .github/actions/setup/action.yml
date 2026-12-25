@@ -1,0 +1,16 @@
+name: Set up
+description: uv, the project's dependencies and Task
+inputs:
+  cache-suffix:
+    description: Distinct per parallel job, so they do not race to save the same cache key
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      with:
+        enable-cache: true
+        cache-suffix: ${{ inputs.cache-suffix }}
+    - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
+    - run: uv sync
+      shell: bash

@@ -1,5 +1,20 @@
 name: cj-django-mvc
 
+# The one-shot migrate job below runs on the same image and settings as the API.
+x-app: &app
+  build:
+    context: .
+    target: dev
+  # All app config — including the service hostnames (DB_HOST=postgres,
+  # REDIS_URL, KEYCLOAK_SERVER_URL) — comes from .env, which is written for the
+  # compose network. (For host-based runs, point those at localhost.)
+  env_file:
+    - .env
+  volumes:
+    - .:/app
+  networks:
+    - django-mvc-net
+
 services:
   postgres:
     image: postgres:16
@@ -58,29 +73,26 @@ services:
       retries: 20
       start_period: 30s
 
-  app:
-    build:
-      context: .
-      target: dev
-    container_name: cj-django-mvc-app
-    command: >
-      sh -c "python manage.py migrate --noinput &&
-             python manage.py seed_demo &&
-             uvicorn config.asgi:application --host 0.0.0.0 --port 8000 --reload"
-    # All app config — including the service hostnames (DB_HOST=postgres,
-    # REDIS_URL, KEYCLOAK_SERVER_URL) — comes from .env, which is written for the
-    # compose network. (For host-based runs, point those at localhost.)
-    env_file:
-      - .env
-    volumes:
-      - .:/app
-    ports:
-      - "${APP_PORT:-8001}:8000"
-    networks:
-      - django-mvc-net
+  # One-shot: applies the migrations and seeds the demo users before the API starts.
+  migrate:
+    <<: *app
+    container_name: cj-django-mvc-migrate
+    command: sh -c "python manage.py migrate --noinput && python manage.py seed_demo"
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    <<: *app
+    container_name: cj-django-mvc-app
+    ports:
+      - "${APP_PORT:-8001}:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
       keycloak:
@@ -89,7 +101,7 @@ services:
   # Local AWS emulator for exercising the Terraform/Terragrunt stack offline.
   # Target it with: task terragrunt:plan ENV=local
   floci:
-    image: floci/floci:latest
+    image: floci/floci:2.7.0
     container_name: cj-django-mvc-floci
     profiles: ["infra"] # start on demand: docker compose --profile infra up -d floci
     environment:
@@ -109,7 +121,7 @@ services:
   # Tempo (traces), Loki (logs), Prometheus (metrics), Grafana dashboards.
   # Part of the default stack; the app exports to it (OTEL_ENABLE in .env).
   lgtm:
-    image: grafana/otel-lgtm:latest
+    image: grafana/otel-lgtm:0.44.0
     container_name: cj-django-mvc-lgtm
     ports:
       - "${GRAFANA_PORT:-3001}:3000" # Grafana UI

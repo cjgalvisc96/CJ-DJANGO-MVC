@@ -43,13 +43,14 @@ shares code with other apps **only** through `apps/common`. Follow `.harness/rul
    lists modules explicitly, so a new app is unguarded until added:
    - independence contract → add `"apps.<app>"` to `modules`
      (`modules = ["apps.users", "apps.<app>"]`);
+   - "The shared kernel must not import feature apps" → add `apps.<app>` to `forbidden_modules`;
    - "Models must not import services/apis" → add `apps.<app>.models` to `source_modules` and
      `apps.<app>.services` / `apps.<app>.apis` to `forbidden_modules`;
    - "Selectors must not import services" → add `apps.<app>.selectors` to `source_modules` and
      `apps.<app>.services` to `forbidden_modules`.
 
 5. **Models + migration** — `task makemigrations -- <app>`, review the generated file, then
-   `task migrate` (compose runs `migrate` on `task docker:up` automatically).
+   `task migrate` (the compose `migrate` service runs it on `task docker:up`).
 
 6. **Endpoints** — add each operation with the `add-endpoint` skill (selector/service → thin
    `adrf` API → URL → tests), gating with `HasRole` / `HasAnyRole`.
@@ -64,8 +65,8 @@ shares code with other apps **only** through `apps/common`. Follow `.harness/rul
 ## Verify
 
 ```bash
-task check:architecture   # new app covered by all three contracts
-task check:all            # ruff, mypy (mypy already covers apps/), import-linter, bandit
+task check:architecture   # new app covered by all four contracts
+task check:all            # every gate, tests included; mypy already covers apps/
 task test:coverage        # ≥97% — coverage source is apps/, so the new app counts immediately
 ```
 

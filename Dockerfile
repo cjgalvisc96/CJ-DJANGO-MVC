@@ -8,7 +8,7 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     UV_PROJECT_ENVIRONMENT=/opt/venv \
     PATH="/opt/venv/bin:$PATH"
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/
 WORKDIR /app
 
 # --------------------------------------------------------------------------- #
@@ -19,10 +19,10 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
-    uv sync --frozen --no-install-project --no-dev
+    uv sync --frozen --no-install-project --no-default-groups
 COPY . /app
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev
+    uv sync --frozen --no-default-groups
 
 # --------------------------------------------------------------------------- #
 # dev — reload server, includes dev+test groups
@@ -45,6 +45,9 @@ CMD ["uvicorn", "config.asgi:application", "--host", "0.0.0.0", "--port", "8000"
 # --------------------------------------------------------------------------- #
 FROM base AS prod
 ENV DJANGO_SETTINGS_MODULE=config.settings.production
+# Security fixes newer than the base image; pip is not needed at runtime (and bundles its own deps).
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall --yes --root-user-action=ignore pip
 COPY --from=builder /opt/venv /opt/venv
 COPY --from=builder /app /app
 # Bake the hashed/compressed static files (admin) for WhiteNoise to serve.

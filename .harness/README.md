@@ -13,14 +13,33 @@ model or tool drives it:
 ```
 .harness/
 ├── <role>/role.md   # the team: architect, developer, devops, lead, sre, tester
-├── rules/           # always-on constraints: architecture, coding-style, testing
+├── agents/          # specialists to delegate to: architect (reviews), tester (writes tests)
+├── rules/           # always-on constraints: architecture, coding-style, testing, operations
 ├── skills/          # step-by-step procedures: add-app, add-endpoint
-└── commands/        # runnable workflows: quality-gate
+├── commands/        # runnable workflows: quality-gate
+└── hooks/           # programs a tool runs by itself: lint and format each edited Python file
 ```
 
 Tool-specific folders only **link** here. `AGENTS.md` at the project root is the entry point
-most tools read; `CLAUDE.md` and `.claude/{commands,rules,skills}` are symlinks into this
-folder. To support another tool, add a link — do not copy the content.
+most tools read; `CLAUDE.md` and `.claude/{agents,commands,rules,skills}` are symlinks into
+this folder. To support another tool, add a link — do not copy the content. Only
+`.claude/settings.json` is specific to one tool: it connects the hook, allows the quality-gate
+tasks and denies reading `.env`.
+
+## What enforces what
+
+Guidance can be forgotten, so whatever can be checked is checked:
+
+| Rule | Enforced by |
+|------|-------------|
+| App isolation, shared kernel, models and selectors stay pure | `task check:architecture` |
+| Style | the edit hook, `task check:linter` |
+| Types | `task check:types` |
+| Every model change has a migration | `task check:migrations` |
+| Insecure Python code | `task check:sast` |
+| Tests and 97% coverage | `task test:coverage` |
+| Known vulnerabilities, committed secrets | `task check:security`, `task check:image` |
+| This harness: every task, link and skill it names exists | `tests/architecture/test_harness.py` |
 
 ## The team
 
@@ -67,8 +86,8 @@ The concrete rules, skills, and gate live under [`rules/`](rules/), [`skills/`](
 ### How it is used
 
 - **Rules** are always-on constraints. Before writing or changing code, read
-  `rules/architecture.md`, `rules/coding-style.md`, and `rules/testing.md` and treat them as
-  non-negotiable. They mirror what is machine-checked: import-linter contracts
+  `rules/architecture.md`, `rules/coding-style.md`, `rules/testing.md` and `rules/operations.md` and
+  treat them as non-negotiable. They mirror what is machine-checked: import-linter contracts
   (`task check:architecture`), ruff/mypy/bandit (`task check:all`), and `fail_under = 97`
   (`task test:coverage`).
 - **Skills** are step-by-step procedures for recurring structural tasks — adding an endpoint to an

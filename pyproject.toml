@@ -152,6 +152,14 @@ type = "independence"
 modules = ["apps.users"]
 
 [[tool.importlinter.contracts]]
+name = "The shared kernel must not import feature apps"
+type = "forbidden"
+source_modules = ["apps.common"]
+forbidden_modules = ["apps.users"]
+# Kernel tests may use a feature app's model as a fixture.
+ignore_imports = ["apps.common.tests.** -> apps.users.**"]
+
+[[tool.importlinter.contracts]]
 name = "Models must not import services/apis (keep logic out of models)"
 type = "forbidden"
 source_modules = ["apps.users.models", "apps.common.models"]

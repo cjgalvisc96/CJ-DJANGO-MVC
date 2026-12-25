@@ -40,7 +40,7 @@ curl -H "Authorization: Bearer $ADMIN"  localhost:8001/api/v1/users/      # 200
 | `GET /api/v1/users/me/` | any authenticated user |
 | `GET /api/v1/users/?search=&role=&limit=&offset=` | `admin` |
 | `GET /api/v1/users/<uuid>/` | `admin`, cached in Redis |
-| `GET /health/` | public |
+| `GET /health/` | public, 503 when the database is down |
 
 | `member` is refused | `admin` gets the list |
 |---|---|
@@ -76,7 +76,9 @@ apis.py        thin views: validate → call service/selector → serialize
 ```bash
 task test            # fast: in-memory SQLite, no services needed
 task test:coverage   # enforces ≥97%
-task check:all       # ruff, mypy, import-linter, bandit
+task check:all       # ruff, mypy, migrations, bandit, tests + coverage, import-linter
+task check:security  # dependency CVEs + secrets + Dockerfile misconfig
+task check:image     # build and scan the production image
 task --list          # everything else
 ```
 

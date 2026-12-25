@@ -19,13 +19,13 @@ apps/<app>/  models.py  services/  selectors/  apis.py  urls.py  tests/
 ## Boundaries (import-linter contracts)
 
 - **Feature apps are independent.** `apps.users` must not import another feature
-  app. `apps.common` is the only shared kernel.
+  app. `apps.common` is the only shared kernel, and it never imports a feature app.
 - **Models must not import services/apis.** Keep logic out of models.
 - **Selectors must not import services.** Reads never trigger writes.
 
 The contracts list modules explicitly (`[tool.importlinter]` in `pyproject.toml`). A **new feature
-app must be added to all three** (independence `modules`, models and selectors `source_modules` /
-`forbidden_modules`) — otherwise it is silently unguarded. Contract changes are the Architect's
+app must be added to all four** (independence `modules`, shared kernel `forbidden_modules`, models and
+selectors `source_modules` / `forbidden_modules`) — otherwise it is silently unguarded. Contract changes are the Architect's
 call (see the `add-app` skill).
 
 ## Async

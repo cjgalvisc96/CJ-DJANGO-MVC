@@ -6,9 +6,12 @@ vars:
   KC_ISSUER_HOST: '{{.KC_ISSUER_HOST | default "keycloak:8080"}}'
   KC_REALM: cj-realm
   KC_CLIENT: cj-django-api
+  TRIVY_FLAGS: "--quiet --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1"
 
 tasks:
   default:
+    desc: List available tasks
+    aliases: [help]
     cmds:
       - task --list
     silent: true
@@ -21,11 +24,12 @@ tasks:
       - '[ -f .env ] || cp .env.example .env'
 
   # --- quality gates ----------------------------------------------------- #
+  # CI runs these same targets. check:security covers the app; terragrunt:trivy owns infra/.
   check:linter:
-    desc: Ruff lint + format check
+    desc: Ruff lint + format check (PATHS=apps/users for a part)
     cmds:
-      - uv run ruff check .
-      - uv run ruff format --check .
+      - uv run ruff check {{.PATHS | default "."}}
+      - uv run ruff format --check {{.PATHS | default "."}}
 
   fix:linter:
     desc: Ruff autofix + format
@@ -39,17 +43,45 @@ tasks:
       - uv run mypy apps config telemetry
 
   check:architecture:
-    desc: import-linter boundary contracts
+    desc: Enforce the import-linter contracts, and that the harness and docs name only what exists
     cmds:
       - uv run lint-imports
+      - uv run pytest -n 0 tests/architecture
+
+  check:migrations:
+    desc: Fail when the models have changes that no migration covers (no database needed)
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.test
+    cmds:
+      - uv run python manage.py makemigrations --check --dry-run
+
+  check:sast:
+    desc: Python source security analysis (bandit)
+    aliases: [bandit]
+    cmds:
+      - uv run bandit -c pyproject.toml -q -r apps config telemetry
+
+  check:security:
+    desc: Scan the app for dependency CVEs, secrets, and Dockerfile misconfig (trivy)
+    aliases: [trivy]
+    cmds:
+      - trivy fs {{.TRIVY_FLAGS}} --scanners vuln,secret,misconfig --skip-dirs infra --skip-dirs .venv --skip-files .env .
+
+  check:image:
+    desc: Build the production image and scan it (trivy)
+    cmds:
+      - docker build --target prod --tag local/cj-django-mvc:prod .
+      - trivy image {{.TRIVY_FLAGS}} --scanners vuln local/cj-django-mvc:prod
 
   check:all:
-    desc: Run every quality gate
+    desc: Run every gate — lint, types, migrations, SAST, tests + coverage, architecture
     cmds:
       - task: check:linter
       - task: check:types
+      - task: check:migrations
+      - task: check:sast
+      - task: test:coverage
       - task: check:architecture
-      - task: bandit
 
   # --- tests ------------------------------------------------------------- #
   # Tests use in-memory SQLite by default — no Docker / external services needed.
@@ -204,7 +236,7 @@ tasks:
   terragrunt:trivy:
     desc: Trivy misconfiguration scan of the infra IaC
     cmds:
-      - trivy config --severity HIGH,CRITICAL infra
+      - trivy config --severity HIGH,CRITICAL --exit-code 1 infra
 
   terragrunt:infracost:
     desc: 'Infracost estimate for an env. Usage: task terragrunt:infracost ENV=dev'
@@ -240,21 +272,6 @@ tasks:
     cmds:
       - uv run --no-project --with playwright playwright install chromium
       - uv run --no-project --with playwright python e2e/screenshots.py
-
-  # --- security ---------------------------------------------------------- #
-  # Division of labour:
-  #   trivy            -> app: dependency CVEs + secrets + app Dockerfile misconfig
-  #   terragrunt:trivy -> infra IaC misconfig (owns infra/, skipped here)
-  #   bandit           -> Python source SAST (Trivy does not analyze code)
-  trivy:
-    desc: Scan the app for dependency CVEs, secrets, and Dockerfile misconfig (Trivy)
-    cmds:
-      - trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --ignore-unfixed --skip-dirs infra .
-
-  bandit:
-    desc: Python source security analysis (SAST)
-    cmds:
-      - uv run bandit -c pyproject.toml -q -r apps config telemetry
 
   # --- housekeeping ------------------------------------------------------ #
   remove:cache:

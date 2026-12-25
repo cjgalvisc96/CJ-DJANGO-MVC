@@ -6,8 +6,8 @@ Keep the service healthy, observable, and resilient.
 
 ## Responsibilities
 
-- `/health/` (`apps/common/health.py`) must reflect real dependency state (DB + Redis). Don't let
-  it lie.
+- `/health/` (`apps/common/health.py`) must reflect real dependency state: 503 when the database is down;
+  a Redis outage is `degraded` with a 200, since the cache fails open. Don't let it lie.
 - Structured JSON logs with request-ids (`apps.common.logging.RequestLogMiddleware`) — every
   request is traceable. Keep log fields stable for downstream parsing.
 - OpenTelemetry traces/metrics/logs (`telemetry/`, gated by `OTEL_ENABLE`), exported over OTLP to
@@ -25,7 +25,8 @@ Keep the service healthy, observable, and resilient.
   should self-heal — check Keycloak reachability.
 - 401 "Invalid issuer" → the token's `iss` doesn't match `KEYCLOAK_SERVER_URL` + realm; tokens must
   be minted via the same Keycloak URL the app is configured with.
-- 503 from `/health/` → inspect which check failed (`database` vs `cache`).
+- 503 from `/health/` → the database is unreachable; the cause is in the `health.degraded` log line.
+- 200 with `degraded` → Redis is unreachable; the API works uncached and without rate limiting.
 
 ## Inputs
 

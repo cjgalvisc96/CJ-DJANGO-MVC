@@ -34,7 +34,7 @@ Follow the read/write split and keep the view thin.
 
 5. **Docs**: if the endpoint is user-facing, mention it in the relevant `docs/` page.
 
-6. **Verify**: run `/quality-gate` (at minimum `task check:all && task test:coverage`).
+6. **Verify**: run `/quality-gate` (at minimum `task check:all`).
 
 ## Guardrails
 

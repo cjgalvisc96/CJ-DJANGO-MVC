@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -12,29 +15,38 @@ concurrency:
 env:
   UV_FROZEN: "1"
 
+# Every gate is its own job: they run in parallel and report independently, so one failure
+# never hides another. Each job runs the same Taskfile target you run locally. Actions are
+# pinned by commit; Renovate updates them.
 jobs:
-  quality:
-    name: Lint · Types · Architecture
+  check:
+    name: ${{ matrix.task }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        task:
+          - check:linter
+          - check:types
+          - check:migrations
+          - check:architecture
+          - check:sast
+          - check:security
+          - check:image
+          - docs:build
     steps:
-      - uses: actions/checkout@v5
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          enable-cache: true
-          # Per-job suffix: quality + test run in parallel and would otherwise
-          # race to save the same cache key ("Unable to reserve cache").
-          cache-suffix: quality
-      - name: Install go-task
-        uses: arduino/setup-task@v3.0.0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
         with:
-          version: 3.x
-      - run: uv sync
-      - name: Quality gates (ruff + mypy + import-linter)
-        run: task check:all
+          cache-suffix: ${{ matrix.task }}
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        if: matrix.task == 'check:security' || matrix.task == 'check:image'
+      - run: task ${{ matrix.task }}
 
   test:
-    name: Tests (parallel + coverage ≥97%)
+    name: test:coverage
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -61,30 +73,10 @@ jobs:
       DB_PORT: "5432"
       REDIS_URL: redis://localhost:6379/0
     steps:
-      - uses: actions/checkout@v5
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          enable-cache: true
-          cache-suffix: tests # distinct key — see the quality job
-      - name: Install go-task
-        uses: arduino/setup-task@v3.0.0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
         with:
-          version: 3.x
-      - run: uv sync
-      - name: Tests + coverage gate
-        run: task test:coverage
-
-  trivy:
-    name: Trivy vulnerability scan
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - name: Install Trivy
-        uses: aquasecurity/setup-trivy@v0.3.1
-      - name: Install go-task
-        uses: arduino/setup-task@v3.0.0
-        with:
-          version: 3.x
-      - name: Trivy scan (vuln + secret + misconfig)
-        run: task trivy
+          cache-suffix: tests
+      - run: task test:coverage

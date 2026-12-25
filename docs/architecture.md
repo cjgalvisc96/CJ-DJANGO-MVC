@@ -23,7 +23,7 @@ re-exports public callables, so imports stay flat:
 ## Rules (enforced by import-linter)
 
 - **Feature apps are independent.** `apps.users` may not import another feature
-  app; `apps.common` is the only shared kernel.
+  app; `apps.common` is the only shared kernel, and it imports none of them.
 - **Models never import services/apis.** Logic stays out of models.
 - **Selectors never import services.** Reads don't trigger writes.
 
@@ -47,7 +47,8 @@ that drives the async verify + user-sync pipeline via `async_to_sync`.
 - `middleware.py` — content-size guard + Redis rate limiter.
 - `exceptions.py` — `ApplicationError` + a DRF handler shaping `{"message","extra"}`.
 - `logging.py` — JSON formatter + request-id middleware.
-- `health.py` — `/health` (DB + Redis pings).
+- `health.py` — `/health/`: `503` when the database is down; a Redis outage is `degraded`
+  with a `200`, because the cache fails open.
 - `pagination.py` — async limit/offset `Page`.
 - `services/model_update.py` — the canonical async update helper;
   returns `(instance, has_updated)`.
