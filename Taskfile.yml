@@ -3,6 +3,7 @@ version: "3"
 vars:
   # Keycloak is published on 8081 (not 8080) to avoid clashing with other local stacks.
   KC_URL: '{{.KC_URL | default "http://localhost:8081"}}'
+  KC_ISSUER_HOST: '{{.KC_ISSUER_HOST | default "keycloak:8080"}}'
   KC_REALM: cj-realm
   KC_CLIENT: cj-django-api
 
@@ -234,6 +235,12 @@ tasks:
     cmds:
       - uv run --group docs mkdocs build --strict
 
+  docs:screenshots:
+    desc: Drive the running stack with Playwright and refresh docs/assets/screenshots (needs docker:up)
+    cmds:
+      - uv run --no-project --with playwright playwright install chromium
+      - uv run --no-project --with playwright python e2e/screenshots.py
+
   # --- security ---------------------------------------------------------- #
   # Division of labour:
   #   trivy            -> app: dependency CVEs + secrets + app Dockerfile misconfig
@@ -263,12 +270,15 @@ tasks:
   # --- helpers ----------------------------------------------------------- #
   kc:token:
     desc: 'Fetch a JWT via password grant. Usage: task kc:token -- admin@example.com admin'
+    silent: true
     cmds:
+      # Keycloak derives the token issuer from the Host header, and the app expects
+      # KEYCLOAK_SERVER_URL's host. Host runs: KC_ISSUER_HOST=localhost:8081.
       - |
-        USER="{{if .CLI_ARGS}}{{index .CLI_ARGS 0}}{{else}}member@example.com{{end}}"
-        PASS="{{if .CLI_ARGS}}{{index .CLI_ARGS 1}}{{else}}member{{end}}"
-        curl -s -X POST "{{.KC_URL}}/realms/{{.KC_REALM}}/protocol/openid-connect/token" \
+        set -- {{.CLI_ARGS | default "member@example.com member"}}
+        curl -fsS -X POST "{{.KC_URL}}/realms/{{.KC_REALM}}/protocol/openid-connect/token" \
+          -H "Host: {{.KC_ISSUER_HOST}}" \
           -d "grant_type=password" \
           -d "client_id={{.KC_CLIENT}}" \
-          -d "username=$USER" \
-          -d "password=$PASS" | python -c "import sys,json; print(json.load(sys.stdin)['access_token'])"
+          --data-urlencode "username=$1" \
+          --data-urlencode "password=$2" | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])"

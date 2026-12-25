@@ -1,8 +1,9 @@
 # Screenshots
 
-The app in use with the local stack (`task docker:up`). The images were captured with
-[Playwright](https://playwright.dev/) against the running containers and live in
-`docs/assets/screenshots/`.
+The app in use with the local stack. `task docs:screenshots` drives the running containers
+(`task docker:up`) with [Playwright](https://playwright.dev/), checks each response, and rewrites
+the images in `docs/assets/screenshots/`. It also creates a local superuser, `root@example.com`,
+with a random password.
 
 ## API docs (Swagger UI)
 
@@ -59,8 +60,8 @@ Traces (Tempo), one per request:
 
 ![Grafana: Tempo traces](assets/screenshots/09-grafana-traces.png)
 
-Request rate by route and status code (Prometheus); the 401/403 series come from the RBAC
-checks above:
+Request rate by route and status code (Prometheus); the 403 series is the `member`
+being refused the user list:
 
 ![Grafana: request rate by status](assets/screenshots/10-grafana-request-rate.png)
 
