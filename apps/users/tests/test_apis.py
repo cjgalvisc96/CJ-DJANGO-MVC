@@ -42,7 +42,21 @@ async def test_list_allowed_for_admin(client: AsyncClient) -> None:
     response = await client.get("/api/v1/users/", headers=ADMIN)
     assert response.status_code == 200
     body = response.json()
-    assert "items" in body and "total" in body
+    assert [item["email"] for item in body.pop("items")] == ["a@example.com"]
+    assert body == {"total": 1, "limit": 20, "offset": 0}
+
+
+@pytest.mark.django_db(transaction=True)
+async def test_list_applies_filters_and_rejects_invalid_ones(client: AsyncClient) -> None:
+    await user_create(email="target@example.com", username="target", roles=["member"])
+
+    ok = await client.get("/api/v1/users/?search=target&role=member&limit=5", headers=ADMIN)
+    assert [item["email"] for item in ok.json()["items"]] == ["target@example.com"]
+    assert ok.json()["limit"] == 5
+
+    invalid = await client.get("/api/v1/users/?limit=101", headers=ADMIN)
+    assert invalid.status_code == 400
+    assert "limit" in invalid.json()["extra"]["fields"]
 
 
 @pytest.mark.django_db(transaction=True)

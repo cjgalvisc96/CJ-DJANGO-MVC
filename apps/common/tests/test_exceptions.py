@@ -58,3 +58,13 @@ def test_handler_drf_not_found() -> None:
 
 def test_handler_returns_none_for_unhandled() -> None:
     assert custom_exception_handler(RuntimeError("unhandled"), CTX) is None
+
+
+def test_handler_validation_error_on_a_field_named_message() -> None:
+    exc = drf_exceptions.ValidationError({"message": ["This field is required."]})
+    response = custom_exception_handler(exc, CTX)
+    assert response is not None
+    assert response.data == {
+        "message": "Validation error",
+        "extra": {"fields": {"message": ["This field is required."]}},
+    }

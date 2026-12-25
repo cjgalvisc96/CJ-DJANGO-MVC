@@ -1,5 +1,7 @@
 """Tests for users read-side selectors (async, hit the DB)."""
 
+from uuid import UUID
+
 import pytest
 
 from apps.users.selectors import user_get, user_list
@@ -9,8 +11,8 @@ from apps.users.services import user_create
 @pytest.mark.django_db(transaction=True)
 async def test_user_get_found_and_missing() -> None:
     user = await user_create(email="a@example.com", username="a")
-    assert (await user_get(user_id=str(user.pk))) is not None
-    assert (await user_get(user_id="00000000-0000-0000-0000-000000000000")) is None
+    assert (await user_get(user_id=user.pk)) is not None
+    assert (await user_get(user_id=UUID(int=0))) is None
 
 
 @pytest.mark.django_db(transaction=True)

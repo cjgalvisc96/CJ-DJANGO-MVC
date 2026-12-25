@@ -31,9 +31,10 @@ async def user_create(
 
 
 async def user_update(*, user: User, data: dict[str, Any]) -> User:
-    non_side_effect_fields = ["email", "username", "roles", "is_active"]
-    user = await model_update(instance=user, fields=non_side_effect_fields, data=data)
-    await invalidate_safely("users", str(user.pk))
+    non_side_effect_fields = ["keycloak_id", "email", "username", "roles", "is_active"]
+    user, has_updated = await model_update(instance=user, fields=non_side_effect_fields, data=data)
+    if has_updated:
+        await invalidate_safely("users", str(user.pk))
     return user
 
 
@@ -54,27 +55,18 @@ async def user_sync_from_claims(
         user = await User.objects.filter(email=email).afirst()
 
     if user is None:
-        user = User(
+        return await user_create(
             keycloak_id=keycloak_id,
             email=email or f"{keycloak_id}@keycloak.local",
             username=username,
             roles=roles,
         )
-        user.set_unusable_password()
-        await user.asave()
-        return user
 
-    changed: list[str] = []
-    for field, value in (
-        ("keycloak_id", keycloak_id),
-        ("email", email),
-        ("username", username),
-        ("roles", roles),
-    ):
-        if value and getattr(user, field) != value:
-            setattr(user, field, value)
-            changed.append(field)
-    if changed:
-        await user.asave(update_fields=[*changed, "updated_at"])
-        await invalidate_safely("users", str(user.pk))
-    return user
+    # Optional claims may be absent from the token: keep the stored value then.
+    # Roles always apply, so revoking a user's last role reaches the mirror too.
+    data: dict[str, Any] = {"keycloak_id": keycloak_id, "roles": roles}
+    if email:
+        data["email"] = email
+    if username:
+        data["username"] = username
+    return await user_update(user=user, data=data)

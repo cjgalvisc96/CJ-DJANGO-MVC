@@ -2,7 +2,7 @@
 
 import pytest
 
-from apps.users.models import Role, User
+from apps.users.models import User
 
 
 @pytest.mark.django_db(transaction=True)
@@ -33,11 +33,9 @@ def test_create_user_requires_email() -> None:
 
 
 @pytest.mark.django_db(transaction=True)
-def test_str_and_has_role() -> None:
-    user = User.objects.create_user(email="a@example.com", roles=[Role.ADMIN.value])
+def test_str() -> None:
+    user = User.objects.create_user(email="a@example.com")
     assert str(user) == "a@example.com"
-    assert user.has_role("admin") is True
-    assert user.has_role("member") is False
 
 
 @pytest.mark.django_db(transaction=True)

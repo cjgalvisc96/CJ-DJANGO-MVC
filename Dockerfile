@@ -48,7 +48,7 @@ ENV DJANGO_SETTINGS_MODULE=config.settings.production
 COPY --from=builder /opt/venv /opt/venv
 COPY --from=builder /app /app
 # Bake the hashed/compressed static files (admin) for WhiteNoise to serve.
-RUN ALLOWED_HOSTS=localhost python manage.py collectstatic --noinput
+RUN ALLOWED_HOSTS=localhost DJANGO_SECRET_KEY=build-only python manage.py collectstatic --noinput
 RUN adduser --disabled-password --gecos "" --uid 1000 appuser \
     && chown -R appuser:appuser /app
 USER appuser
@@ -77,6 +77,6 @@ COPY manage.py ./
 # Install the project + runtime deps into the Lambda task root.
 RUN python -m pip install --no-cache-dir . && python -m pip cache purge || true
 # Static files baked in so the admin works if ADMIN_ENABLED=true is set later.
-RUN ALLOWED_HOSTS=localhost python manage.py collectstatic --noinput
+RUN ALLOWED_HOSTS=localhost DJANGO_SECRET_KEY=build-only python manage.py collectstatic --noinput
 CMD ["config.awslambda.api"]
 

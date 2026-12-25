@@ -94,7 +94,7 @@ known-first-party = ["apps", "config", "telemetry"]
 [tool.mypy]
 python_version = "3.15"
 plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
-# Pragmatic (not --strict): several core deps (adrf, factory_boy, python-jose)
+# Pragmatic (not --strict): several core deps (adrf, factory_boy)
 # ship no type stubs, so full strict mode is mostly subclass-of-Any noise.
 check_untyped_defs = true
 disallow_untyped_defs = true

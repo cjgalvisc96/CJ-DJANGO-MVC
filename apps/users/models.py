@@ -65,6 +65,3 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel):
 
     def __str__(self) -> str:
         return self.email
-
-    def has_role(self, role: str) -> bool:
-        return role in (self.roles or [])

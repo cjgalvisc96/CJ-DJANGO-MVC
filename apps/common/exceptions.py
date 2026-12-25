@@ -42,9 +42,6 @@ def custom_exception_handler(exc: Exception, ctx: dict[str, Any]) -> Response | 
     if response is None:
         return None
 
-    if isinstance(response.data, dict) and "message" in response.data:
-        return response
-
     if isinstance(exc, drf_exceptions.ValidationError):
         response.data = {"message": "Validation error", "extra": {"fields": response.data}}
     else:

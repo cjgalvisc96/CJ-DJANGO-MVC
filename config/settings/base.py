@@ -182,11 +182,6 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     # Bearer tokens come from Keycloak (OIDC).
     "SECURITY": [{"bearerAuth": []}],
-    "COMPONENTS": {
-        "securitySchemes": {
-            "bearerAuth": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
-        }
-    },
 }
 
 # --------------------------------------------------------------------------- #

@@ -4,6 +4,8 @@ from .base import *  # noqa: F403
 from .base import KEYCLOAK, env
 
 DEBUG = False
+# No default: refuse to boot rather than fall back to the insecure dev key.
+SECRET_KEY = env("DJANGO_SECRET_KEY")
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS")
 
 KEYCLOAK["DEV_BYPASS"] = False

@@ -13,7 +13,7 @@ do — *before* the Django application is created, so instrumentation can patch
 the request path. Reads plain env vars (see ``telemetry.config``), not Django
 settings, to stay independent of settings load order.
 
-The "reports" side is Grafana: run ``task otel:up`` (grafana/otel-lgtm) and open
+The "reports" side is Grafana: run ``task docker:up`` (grafana/otel-lgtm) and open
 the dashboards — traces (Tempo), metrics (Prometheus), logs (Loki) in one place.
 """
 

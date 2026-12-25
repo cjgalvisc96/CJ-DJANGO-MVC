@@ -49,4 +49,5 @@ that drives the async verify + user-sync pipeline via `async_to_sync`.
 - `logging.py` — JSON formatter + request-id middleware.
 - `health.py` — `/health` (DB + Redis pings).
 - `pagination.py` — async limit/offset `Page`.
-- `services/model_update.py` — the canonical async update helper.
+- `services/model_update.py` — the canonical async update helper;
+  returns `(instance, has_updated)`.

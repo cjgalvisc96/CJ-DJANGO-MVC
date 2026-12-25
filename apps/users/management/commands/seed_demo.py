@@ -3,9 +3,11 @@
 from dataclasses import dataclass
 from typing import Any
 
+from asgiref.sync import async_to_sync
 from django.core.management.base import BaseCommand
 
 from apps.users.models import Role, User
+from apps.users.services import user_create, user_update
 
 
 @dataclass(frozen=True)
@@ -26,12 +28,12 @@ class Command(BaseCommand):
 
     def handle(self, *args: Any, **options: Any) -> None:
         for demo in DEMO_USERS:
-            user, created = User.objects.get_or_create(
-                email=demo.email,
-                defaults={"username": demo.username, "roles": demo.roles},
-            )
-            if not created and user.roles != demo.roles:
-                user.roles = demo.roles
-                user.save(update_fields=["roles", "updated_at"])
-            verb = "Created" if created else "Exists"
+            user = User.objects.filter(email=demo.email).first()
+            verb = "Exists" if user else "Created"
+            if user is None:
+                user = async_to_sync(user_create)(
+                    email=demo.email, username=demo.username, roles=demo.roles
+                )
+            else:
+                user = async_to_sync(user_update)(user=user, data={"roles": demo.roles})
             self.stdout.write(f"{verb}: {user.email} {user.roles}")

@@ -4,7 +4,8 @@
 
 - Async, **keyword-only** args, fully type-annotated.
 - Validate before persisting: `await sync_to_async(instance.full_clean)()` then
-  `await instance.asave(...)`. Reuse `apps.common.services.model_update` for updates.
+  `await instance.asave(...)`. Reuse `apps.common.services.model_update` for updates;
+  it returns `(instance, has_updated)` — run side effects only when `has_updated`.
 - Services may call other services; return the created/modified object.
 
 ```python
@@ -24,7 +25,8 @@ async def user_create(*, email: str, username: str = "", roles: list[str] | None
 ## APIs
 
 - One `adrf.views.APIView` per operation, async `get`/`post`.
-- Nested `InputSerializer` / `FilterSerializer`; validate then delegate.
+- Name APIs `<Entity><Action>Api` (`UserListApi`, `UserMeApi`).
+- Nested `InputSerializer` / `FilterSerializer` / `OutputSerializer`; validate then delegate.
 - `Serializer` over `ModelSerializer`. No business logic in the view.
 - Gate with `HasRole(...)` / `HasAnyRole(...)` permission factories.
 
